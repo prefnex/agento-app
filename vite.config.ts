@@ -29,6 +29,17 @@ export default defineConfig(({ mode }) => ({
     port: 1420,
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
+    // While developing, the screens call the API through here. The server
+    // sees no browser origin, the same as from a tool like curl.
+    proxy: {
+      "/api/": {
+        target: serverUrl(mode),
+        changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on("proxyReq", (request) => request.removeHeader("origin"));
+        },
+      },
+    },
   },
   build: {
     // The web views of Windows, macOS and Linux that Tauri uses.

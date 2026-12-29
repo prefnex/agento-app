@@ -18,8 +18,8 @@ pnpm tauri build   # the installers of this system
 
 `VITE_SERVER_URL` is the server the app talks to, fixed when it starts or is built. To build for another
 server than the one you develop on, put that one in `.env.production`: `pnpm tauri build` reads it over
-`.env`. A server accepts the browser at port 1420 only
-while it runs in development.
+`.env`. While developing, Vite passes the API calls on to that server, because a published server accepts
+only the built app.
 
 ## Check it
 

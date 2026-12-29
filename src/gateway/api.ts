@@ -54,7 +54,13 @@ export interface RequestOptions {
 }
 
 export function apiUrl(path: string): string {
-  return `${session.instance}${API_PREFIX}${path}`;
+  // `pnpm dev` is an origin no published server accepts, so Vite passes the
+  // calls on (see vite.config.ts). A built app calls the server itself.
+  const origin =
+    import.meta.env.MODE === "development"
+      ? window.location.origin
+      : session.instance;
+  return `${origin}${API_PREFIX}${path}`;
 }
 
 export function apiHeaders(): Record<string, string> {

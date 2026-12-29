@@ -11,6 +11,8 @@ type Listener = (event: LiveEvent) => void;
 const SILENCE_MS = 45_000;
 const FIRST_RETRY_MS = 1000;
 const LONGEST_RETRY_MS = 30_000;
+/** Characters. The request keeps all it received, so a long one starts over. */
+const LONGEST_STREAM = 2_000_000;
 const DATA_LINE = /^data: ?(.*)$/m;
 
 /**
@@ -68,11 +70,7 @@ class LiveStream {
   private async connect(): Promise<void> {
     const connection = new AbortController();
     this.connection = connection;
-    try {
-      await this.read(connection);
-    } catch {
-      // Handled like a stream that ended.
-    }
+    await this.read(connection);
     if (this.connection === connection) {
       connection.abort();
       this.connection = null;
@@ -82,41 +80,51 @@ class LiveStream {
     }
   }
 
-  private async read(connection: AbortController): Promise<void> {
-    const uid = crypto.randomUUID();
-    this.watch(connection);
-    const response = await fetch(apiUrl(`/live?uid=${uid}`), {
-      credentials: "omit",
-      headers: { ...apiHeaders(), Accept: "text/event-stream" },
-      signal: connection.signal,
-    });
-    if (!(response.ok && response.body)) {
-      throw new Error(`The live stream answered ${response.status}`);
-    }
+  /**
+   * XMLHttpRequest, not `fetch`: in WebKitGTK a streamed `fetch` holds back
+   * an event that arrived together with the one before it, until more data
+   * comes. EventSource can't send the token.
+   */
+  private read(connection: AbortController): Promise<void> {
+    return new Promise((resolve) => {
+      const uid = crypto.randomUUID();
+      const xhr = new XMLHttpRequest();
+      let isSubscribed = false;
+      let seen = 0;
 
-    const reader = response.body
-      .pipeThrough(new TextDecoderStream())
-      .getReader();
-    let isSubscribed = false;
-    let pending = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        return;
+      xhr.onprogress = () => {
+        if (xhr.status !== 200 || connection.signal.aborted) {
+          return;
+        }
+        this.watch(connection);
+        if (!isSubscribed) {
+          // The server knows the stream once its first bytes are here.
+          isSubscribed = true;
+          this.subscribe(uid, connection);
+        }
+        const text = xhr.responseText;
+        let end = text.indexOf("\n\n", seen);
+        while (end !== -1) {
+          const frame = text.slice(seen, end);
+          seen = end + 2;
+          this.deliver(frame);
+          end = text.indexOf("\n\n", seen);
+        }
+        if (seen > LONGEST_STREAM) {
+          connection.abort();
+        }
+      };
+      xhr.onloadend = () => resolve();
+      connection.signal.addEventListener("abort", () => xhr.abort());
+
+      xhr.open("GET", apiUrl(`/live?uid=${uid}`));
+      const headers = { ...apiHeaders(), Accept: "text/event-stream" };
+      for (const [name, value] of Object.entries(headers)) {
+        xhr.setRequestHeader(name, value);
       }
       this.watch(connection);
-      if (!isSubscribed) {
-        // The server knows the stream once its first bytes are here.
-        isSubscribed = true;
-        this.subscribe(uid, connection);
-      }
-      pending += value;
-      const frames = pending.split("\n\n");
-      pending = frames.pop() ?? "";
-      for (const frame of frames) {
-        this.deliver(frame);
-      }
-    }
+      xhr.send();
+    });
   }
 
   private async subscribe(

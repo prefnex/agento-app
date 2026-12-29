@@ -53,8 +53,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export function apiUrl(path: string, instance = session.instance): string {
-  return `${instance}${API_PREFIX}${path}`;
+export function apiUrl(path: string): string {
+  return `${session.instance}${API_PREFIX}${path}`;
 }
 
 export function apiHeaders(): Record<string, string> {

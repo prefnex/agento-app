@@ -476,8 +476,9 @@ export interface paths {
         put?: never;
         /**
          * Approve, reject or edit
-         * @description The first answer wins, from the app, the site or the channel. `edit` needs the
-         *     whole `editedPayload`, and opens a new approval for it.
+         * @description The first answer wins, from the app, the site or the channel. `edit` needs
+         *     `edits`, the new texts of the card's editable `details`, or the whole
+         *     `editedPayload`, and opens a new approval for that version.
          *
          *     Errors: `APPROVAL_NOT_FOUND`, `INVALID_APPROVAL_DECISION`, `E_VALIDATION_ERROR`,
          *     and `APPROVAL_CLOSED` (409) with the status now as its `reason`.
@@ -2824,6 +2825,12 @@ export interface components {
             }[];
             /** @description `forget_confirm`: how many more items are not in `items`. */
             overflowCount?: number;
+            /** @description `approval`: what will be done. `editable` texts may be sent back as `edits`. */
+            details?: {
+                key: string;
+                value: string;
+                editable: boolean;
+            }[];
             /** Format: date-time */
             nextFireAt?: string | null;
             recurrence?: string | null;
@@ -4225,6 +4232,9 @@ export interface operations {
                 "application/json": {
                     /** @enum {unknown} */
                     decision: "approve" | "reject" | "edit";
+                    edits?: {
+                        [key: string]: string;
+                    };
                     editedPayload?: Record<string, never>;
                 };
             };

@@ -1,7 +1,7 @@
 # Agento for the desktop
 
 The desktop app of [Agento](https://github.com/prefnex/agento), a personal AI agent you can host
-yourself. It has the same screens as the website and works with any Agento server. Built with
+yourself. It has the same screens as the website and is built for one Agento server, yours or any other. Built with
 [Tauri](https://tauri.app) and React.
 
 ## Run it
@@ -10,13 +10,15 @@ You need Node 24, pnpm, and the [Tauri prerequisites](https://tauri.app/start/pr
 
 ```sh
 pnpm install
+cp .env.example .env   # then set VITE_SERVER_URL
 pnpm tauri dev     # the app
 pnpm dev           # the screens only, in a browser at http://localhost:1420
 pnpm tauri build   # the installers of this system
 ```
 
-The app asks for the address of a server. To build it for one server, set
-`VITE_DEFAULT_INSTANCE=https://agento.example.com`. A server accepts the browser at port 1420 only
+`VITE_SERVER_URL` is the server the app talks to, fixed when it starts or is built. To build for another
+server than the one you develop on, put that one in `.env.production`: `pnpm tauri build` reads it over
+`.env`. A server accepts the browser at port 1420 only
 while it runs in development.
 
 ## Check it
@@ -37,7 +39,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | `src/live/` | The one live connection, and what a screen reads again when something changes. |
 | `src/platform/` | Sign-in through the browser, downloads, the theme and the password store. |
 | `src/overrides/` | Stands in for the two modules of the site that need a browser session. |
-| `src/connect/` | The screens before sign-in: choosing a server, and a server that doesn't answer. |
+| `src/connect/` | The server's address, and the screen for a server that doesn't answer or is too old. |
 | `src-tauri/` | The native shell. The sign-in token lives in the system's password store. |
 
 ### Taking the website's changes

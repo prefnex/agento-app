@@ -7,17 +7,10 @@
   "downloadFailed": "تعذّر تنزيل الملف.",
   "continueInBrowser": "أكمل الخطوة في المتصفح، ثم عد إلى التطبيق.",
   "connect": {
-    "title": "اتصل بخادم Agento",
-    "subtitle": "اكتب عنوان الخادم الذي عليه حسابك.",
-    "address": "عنوان الخادم",
-    "submit": "اتصال",
-    "connecting": "جارٍ الاتصال…",
-    "invalid": "اكتب عنواناً صحيحاً، مثل https://agento.example.com",
-    "insecure": "يجب أن يبدأ العنوان بـ https حتى تبقى بياناتك محمية.",
-    "notAgento": "لم نجد خادم Agento على هذا العنوان.",
-    "change": "تغيير الخادم",
     "unreachable": "تعذّر الوصول إلى {host}",
     "unreachableHint": "تحقق من اتصالك بالإنترنت، أو من أن الخادم يعمل.",
+    "unsupported": "{host} لا يدعم التطبيق بعد",
+    "unsupportedHint": "الخادم يعمل، لكن إصدار Agento عليه أقدم من هذا التطبيق. حدّث الخادم، ثم حاول مرة أخرى.",
     "retry": "حاول مرة أخرى"
   }
 }

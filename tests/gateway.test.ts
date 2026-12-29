@@ -39,7 +39,6 @@ const ONLY_ON_THE_SITE = new Set([
   // No screen of the site calls these.
   "POST /privacy/forget/everything",
   "GET /approvals/:id",
-  "POST /approvals/:id/decide",
   "POST /approvals/:id/withdraw",
   // For whoever runs the server.
   "GET /settings/system",
@@ -71,7 +70,6 @@ beforeEach(async () => {
   answers.clear();
   calls.length = 0;
   expireShared();
-  session.connect("https://agento.example.com");
   session.setLocale("en");
   await session.signIn("secret");
   await loadMessages("en");

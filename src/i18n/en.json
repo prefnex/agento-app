@@ -7,17 +7,10 @@
   "downloadFailed": "The file couldn't be downloaded.",
   "continueInBrowser": "Finish this step in your browser, then come back to the app.",
   "connect": {
-    "title": "Connect to an Agento server",
-    "subtitle": "Enter the address of the server your account is on.",
-    "address": "Server address",
-    "submit": "Connect",
-    "connecting": "Connecting…",
-    "invalid": "Enter a valid address, such as https://agento.example.com",
-    "insecure": "The address must start with https so your data stays protected.",
-    "notAgento": "There is no Agento server at this address.",
-    "change": "Change server",
     "unreachable": "Can't reach {host}",
     "unreachableHint": "Check your internet connection, or that the server is running.",
+    "unsupported": "{host} doesn't support the app yet",
+    "unsupportedHint": "The server is running, but its version of Agento is older than this app. Update the server, then try again.",
     "retry": "Try again"
   }
 }

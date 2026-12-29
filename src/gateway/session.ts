@@ -1,6 +1,5 @@
 import { tokenStore } from "@/platform/token_store";
 
-const INSTANCE_KEY = "agento.instance";
 const LOCALE_KEY = "agento.locale";
 
 export type Locale = "ar" | "en";
@@ -15,7 +14,8 @@ function initialLocale(): Locale {
 
 /** Where the app is connected, and as whom. */
 class Session {
-  instance = localStorage.getItem(INSTANCE_KEY) ?? "";
+  /** The server, fixed when the app is built (`VITE_SERVER_URL`). */
+  readonly instance: string = import.meta.env.VITE_SERVER_URL;
   locale: Locale = initialLocale();
   token: string | null = null;
   /** The page asked for before sign-in, opened after it. */
@@ -24,18 +24,7 @@ class Session {
   challenge: string | null = null;
 
   async load(): Promise<void> {
-    this.token = this.instance ? await tokenStore.read(this.instance) : null;
-  }
-
-  connect(instance: string): void {
-    this.instance = instance;
-    localStorage.setItem(INSTANCE_KEY, instance);
-  }
-
-  async disconnect(): Promise<void> {
-    await this.signOut();
-    this.instance = "";
-    localStorage.removeItem(INSTANCE_KEY);
+    this.token = await tokenStore.read(this.instance);
   }
 
   async signIn(token: string): Promise<void> {

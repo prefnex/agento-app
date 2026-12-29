@@ -5,13 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "check": "ultracite check",
     "fix": "ultracite fix",
     "prepare": "husky",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc && tsc -p tsconfig.node.json",
     "sync": "node scripts/sync_site.mjs",
     "types": "openapi-typescript src/site/openapi.yaml -o src/gateway/api_types.d.ts",
     "test": "vitest run"

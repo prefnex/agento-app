@@ -26,6 +26,5 @@
     }
   },
   "include": ["src", "tests"],
-  "exclude": ["src/site"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "exclude": ["src/site"]
 }

@@ -1,11 +1,25 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
+import { readServerAddress } from "./src/connect/server_address.ts";
 
 const src = (to: string) => path.resolve(import.meta.dirname, "src", to);
 
-export default defineConfig({
+/** From `.env` or the shell. The tests answer for their own server. */
+function serverUrl(mode: string): string {
+  return mode === "test"
+    ? "https://agento.example.com"
+    : readServerAddress(
+        loadEnv(mode, import.meta.dirname, "VITE_").VITE_SERVER_URL
+      );
+}
+
+export default defineConfig(({ mode }) => ({
+  define: {
+    "import.meta.env.VITE_SERVER_URL": JSON.stringify(serverUrl(mode)),
+  },
   plugins: [react(), tailwindcss()],
 
   // Vite clears the terminal, and with it the errors of the Rust side.
@@ -41,4 +55,4 @@ export default defineConfig({
   },
 
   test: { include: ["tests/**/*.test.ts"], environment: "happy-dom" },
-});
+}));

@@ -20,6 +20,24 @@ declare module "~/components/common/page_header" {
     title: string;
   }): React.JSX.Element;
 }
+declare module "~/components/assistant/assistant_avatar" {
+  export default function AssistantAvatar(props: {
+    preset: string;
+    size?: number;
+    status?: "idle" | "paused" | "working";
+  }): React.JSX.Element;
+}
+declare module "~/components/chats/chat_label" {
+  export function chatLabel(
+    chat: {
+      channel: string | null;
+      channelDisplayName: string | null;
+      kind: string;
+      title: string | null;
+    },
+    t: (key: string) => string
+  ): string;
+}
 declare module "~/layouts/app" {
   import type { ReactNode } from "react";
   export default function AppLayout(props: {

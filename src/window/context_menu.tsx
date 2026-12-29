@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   Globe,
   Link,
   type LucideIcon,
+  Power,
   Scissors,
   Settings,
   TextSelect,
@@ -18,6 +19,7 @@ import { Fragment, useEffect, useState } from "react";
 import { translate } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 import { openExternal } from "@/platform/browser_flows";
+import { hasSettings, openSettings } from "./settings";
 
 interface Item {
   icon: LucideIcon;
@@ -137,16 +139,12 @@ function appItems(): Item[] {
     { name: "back", icon: ArrowLeft, run: () => window.history.back() },
     { name: "forward", icon: ArrowRight, run: () => window.history.forward() },
   ];
-  // The screens that have the rail have the settings.
-  if (document.querySelector("[data-slot=rail]")) {
+  if (hasSettings()) {
     items.push({
       name: "settings",
       icon: Settings,
       keys: keys(","),
-      run: () =>
-        window.dispatchEvent(
-          new KeyboardEvent("keydown", { key: ",", ctrlKey: true })
-        ),
+      run: openSettings,
     });
   }
   items.push({
@@ -154,6 +152,10 @@ function appItems(): Item[] {
     icon: Globe,
     run: () => openExternal(session.instance),
   });
+  // Closing the window only hides it, and some desktops on Linux show no tray.
+  if (isTauri()) {
+    items.push({ name: "quit", icon: Power, run: () => invoke("quit") });
+  }
   return items;
 }
 

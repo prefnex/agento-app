@@ -38,6 +38,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | `src/gateway/` | Answers each screen's visits from the API, in place of the website's server. |
 | `src/live/` | The one live connection, what a screen reads again when something changes, and pages that open at once. |
 | `src/window/` | The window's own bar and right-click menu. |
+| `src/tray/` | The panel of the icon beside the clock, and the window's side of it. Its Rust side is `src-tauri/src/tray.rs`. |
 | `src/screens/` | The outline shown while a page is read for the first time. |
 | `src/platform/` | Sign-in through the browser, downloads, the theme and the password store. |
 | `src/overrides/` | Stands in for the modules of the site that need a browser session, or that find its pages. |

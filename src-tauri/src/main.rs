@@ -2,10 +2,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod token;
+mod tray;
 
 use tauri::{
     plugin::{Builder as PluginBuilder, TauriPlugin},
-    Manager, Runtime, Url,
+    RunEvent, Runtime, Url,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -53,10 +54,7 @@ fn main() {
         // First, as its documentation asks. A second launch, such as the browser
         // opening an `agento://` link, hands its link to the running app.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+            tray::show_window(app);
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_deep_link::init())
@@ -66,10 +64,17 @@ fn main() {
         .plugin(tauri_plugin_os::init())
         .plugin(stay_in_app())
         .manage(token::Session::default())
+        .manage(tray::Tray::default())
+        .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
             token::read_token,
             token::write_token,
-            token::remove_token
+            token::remove_token,
+            tray::set_tray_texts,
+            tray::open_from_tray,
+            tray::show_tray_panel,
+            tray::hide_tray_panel,
+            tray::quit
         ])
         .setup(|app| {
             // The installers of macOS and Windows register the link. An AppImage has
@@ -80,10 +85,20 @@ fn main() {
             }
             #[cfg(not(any(target_os = "linux", all(debug_assertions, windows))))]
             let _ = app.deep_link();
+            tray::create(app.handle())?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running the app");
+        .build(tauri::generate_context!())
+        .expect("error while building the app")
+        .run(|app, event| {
+            // A click on the icon in the Dock, with the window closed.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = event {
+                tray::show_window(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _: (_, RunEvent) = (app, event);
+        });
 }
 
 #[cfg(test)]

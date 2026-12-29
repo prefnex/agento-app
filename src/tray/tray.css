@@ -1,0 +1,39 @@
+/* The window is transparent, and larger than the panel drawn in it. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* The same surface as the window's bar, in the chosen accent. */
+.tray-panel {
+  background:
+    linear-gradient(
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--card), var(--brand) 10%) 72%,
+        transparent
+      ),
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--card), var(--brand) 10%) 72%,
+        transparent
+      )
+    ),
+    var(--backdrop);
+  border: 1px solid var(--border);
+  transform-origin: bottom;
+  animation: tray-open 160ms var(--ease-out);
+}
+
+[data-edge="top"] .tray-panel {
+  transform-origin: top;
+}
+
+@keyframes tray-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

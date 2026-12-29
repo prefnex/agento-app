@@ -29,6 +29,14 @@
     "paste": "لصق",
     "selectAll": "تحديد الكل",
     "openLink": "فتح الرابط",
-    "copyLink": "نسخ الرابط"
+    "copyLink": "نسخ الرابط",
+    "quit": "إنهاء Agento"
+  },
+  "tray": {
+    "open": "فتح Agento",
+    "settings": "الإعدادات",
+    "quit": "إنهاء Agento",
+    "approvals": "في انتظار موافقتك",
+    "signIn": "افتح التطبيق لتسجيل الدخول"
   }
 }

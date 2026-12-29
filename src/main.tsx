@@ -16,7 +16,9 @@ import {
 import { handleLinks } from "@/platform/downloads";
 import { loadPreviews } from "@/platform/previews";
 import { applyLastTheme, rememberGuestMode } from "@/platform/theme";
+import { startTray } from "@/tray/app_side";
 import { frame, openFrame } from "@/window/frame";
+import { restWhileHidden } from "@/window/rest";
 
 function setLanguage(): void {
   document.documentElement.lang = session.locale;
@@ -36,6 +38,8 @@ async function openScreens(page: InertiaPage): Promise<void> {
   http.setClient(gateway);
   startLive();
   startInstantPages();
+  startTray();
+  restWhileHidden();
   handleLinks();
   loadPreviews();
   rememberGuestMode(() => !session.token);

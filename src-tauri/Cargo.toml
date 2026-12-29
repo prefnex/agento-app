@@ -10,7 +10,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 serde_json = "1"
-tauri = { version = "2.10.3", features = [] }
+# `linux-ksni` reports clicks on the tray icon, which the default library does not.
+tauri = { version = "2.13.1", features = ["tray-icon", "linux-ksni"] }
 tauri-plugin-clipboard-manager = "2.3.2"
 tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-dialog = "2.9.0"

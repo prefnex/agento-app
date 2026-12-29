@@ -29,6 +29,14 @@
     "paste": "Paste",
     "selectAll": "Select all",
     "openLink": "Open the link",
-    "copyLink": "Copy the link"
+    "copyLink": "Copy the link",
+    "quit": "Quit Agento"
+  },
+  "tray": {
+    "open": "Open Agento",
+    "settings": "Settings",
+    "quit": "Quit Agento",
+    "approvals": "Waiting for your approval",
+    "signIn": "Open the app to sign in"
   }
 }

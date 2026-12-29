@@ -45,6 +45,10 @@ export default defineConfig(({ mode }) => ({
     // The web views of Windows, macOS and Linux that Tauri uses.
     target: ["chrome111", "safari16.4"],
     chunkSizeWarningLimit: 1500,
+    rolldownOptions: {
+      // The window, and the panel of the tray.
+      input: ["index.html", "tray.html"],
+    },
   },
 
   resolve: {

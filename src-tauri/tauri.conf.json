@@ -57,6 +57,7 @@
         "minWidth": 380,
         "minHeight": 600,
         "center": true,
+        "decorations": false,
         "dragDropEnabled": false
       }
     ]

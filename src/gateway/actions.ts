@@ -1,9 +1,11 @@
 import { type Method, request, type UploadProgress } from "./api";
 import type { Schema } from "./contract";
+import { forgetAll } from "./memory";
 import { oneTime } from "./one_time";
 import type { Page } from "./pages";
 import { createMatcher, fillPath, type Params } from "./routes";
 import { type Locale, session } from "./session";
+import { forgetShared } from "./shared";
 
 type Values = Record<string, string | number>;
 
@@ -133,6 +135,8 @@ const SIGN_IN: Action[] = [
     // Signed out here even when the server can't be told now.
     await request("POST", "/auth/logout").catch(() => undefined);
     await session.signOut();
+    forgetShared();
+    forgetAll();
     return { to: "/login" };
   }),
   same(

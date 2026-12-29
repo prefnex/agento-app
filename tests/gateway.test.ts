@@ -2,11 +2,12 @@ import type { HttpRequestConfig } from "@inertiajs/core";
 import { beforeEach, expect, test, vi } from "vitest";
 import { findAction } from "@/gateway/actions";
 import type { Method } from "@/gateway/api";
-import { gateway, type InertiaPage } from "@/gateway/client";
+import { gateway, type InertiaPage, prepare } from "@/gateway/client";
+import { forgetAll } from "@/gateway/memory";
 import { loadMessages } from "@/gateway/messages";
 import { findPage } from "@/gateway/pages";
 import { session } from "@/gateway/session";
-import { expireShared } from "@/gateway/shared";
+import { forgetShared } from "@/gateway/shared";
 
 // Without its types, which are the server's own.
 const { "../src/site/registry.ts": registry } = import.meta.glob<{
@@ -69,7 +70,8 @@ async function visit(
 beforeEach(async () => {
   answers.clear();
   calls.length = 0;
-  expireShared();
+  forgetShared();
+  forgetAll();
   session.setLocale("en");
   await session.signIn("secret");
   await loadMessages("en");
@@ -141,4 +143,43 @@ test("a sign-in that ended opens sign-in, and comes back after it", async () => 
   expect(page.component).toBe("auth/login");
   expect(session.token).toBeNull();
   expect(session.takeReturnTo()).toBe("/spaces");
+});
+
+test("a page read before opens at once, and is asked for again after", async () => {
+  await visit("GET", "/spaces");
+  await prepare("/spaces");
+  window.history.replaceState(null, "", "/tasks");
+  calls.length = 0;
+
+  const page = await visit("GET", "/spaces");
+  expect(page.component).toBe("spaces/index");
+  expect(page.props.spaces).toEqual([{ id: "space-1", name: "Home" }]);
+  expect(calls).toEqual([]);
+
+  window.history.replaceState(null, "", "/spaces");
+  await visit("GET", "/spaces");
+  expect(calls).toContain("GET /spaces");
+});
+
+test("a page never read opens as an outline", async () => {
+  await visit("GET", "/spaces");
+  calls.length = 0;
+
+  const page = await visit("GET", "/vault");
+  expect(page.component).toBe("app/opening");
+  expect(page.url).toBe("/vault");
+  expect(calls).toEqual([]);
+});
+
+test("nothing of one person opens for the next", async () => {
+  await visit("GET", "/spaces");
+  await prepare("/spaces");
+  await visit("POST", "/logout");
+  await session.signIn("another");
+  window.history.replaceState(null, "", "/tasks");
+  calls.length = 0;
+
+  await visit("GET", "/spaces");
+  expect(calls).toContain("GET /me");
+  expect(calls).toContain("GET /spaces");
 });

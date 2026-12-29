@@ -12,5 +12,23 @@
     "unsupported": "{host} doesn't support the app yet",
     "unsupportedHint": "The server is running, but its version of Agento is older than this app. Update the server, then try again.",
     "retry": "Try again"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "menu": {
+    "back": "Back",
+    "forward": "Forward",
+    "settings": "Settings",
+    "openSite": "Open the website",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select all",
+    "openLink": "Open the link",
+    "copyLink": "Copy the link"
   }
 }

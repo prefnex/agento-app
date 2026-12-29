@@ -1,0 +1,50 @@
+/* The app draws its own window bar. The site's screens fill what is below it. */
+:root {
+  --window-bar: 0px;
+}
+:root[data-window-bar] {
+  --window-bar: 2.5rem;
+}
+
+body {
+  padding-top: var(--window-bar);
+}
+.h-dvh {
+  height: calc(100dvh - var(--window-bar));
+}
+.min-h-dvh,
+[data-window-bar] body {
+  min-height: calc(100dvh - var(--window-bar));
+}
+[data-slot="rail"] {
+  top: var(--window-bar);
+}
+/* Not the ones in a dialog, which scroll inside it. */
+#app header[data-scrolled] {
+  top: calc(var(--window-bar) + 1rem);
+}
+/* The settings fill a narrow window. In a wide one they are a dialog. */
+.fixed[data-slot="settings-shell"] {
+  top: var(--window-bar);
+}
+[data-sonner-toaster][data-y-position="top"] {
+  top: calc(var(--window-bar) + 1rem) !important;
+}
+
+/* WebKitGTK doesn't always blur what is behind a dialog, and its text shows through. */
+[data-system="linux"]
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="settings-shell"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="select-content"],
+    [role="menu"]
+  ) {
+  --glass-fill: 97%;
+}
+
+/* A page of an app opens at once: no bar of a page being loaded. */
+#nprogress {
+  display: none !important;
+}

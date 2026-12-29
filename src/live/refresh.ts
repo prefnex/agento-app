@@ -16,21 +16,32 @@ let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let offlineTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Reads the open screen again, in place. */
-export function refresh(options: { except?: string[] } = {}): void {
-  expireShared();
+export function refresh({
+  now = false,
+  ...options
+}: {
+  except?: string[];
+  now?: boolean;
+} = {}): void {
+  if (!now) {
+    expireShared();
+  }
   clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => {
-    if (isVisiting) {
-      // It is being read already, but maybe from before the change.
-      refresh(options);
-      return;
-    }
-    router.reload({
-      ...options,
-      showProgress: false,
-      onNetworkError: () => false,
-    });
-  }, TOGETHER_MS);
+  refreshTimer = setTimeout(
+    () => {
+      if (isVisiting) {
+        // It is being read already, but maybe from before the change.
+        refresh({ ...options, now });
+        return;
+      }
+      router.reload({
+        ...options,
+        showProgress: false,
+        onNetworkError: () => false,
+      });
+    },
+    now ? 30 : TOGETHER_MS
+  );
 }
 
 function onEvent({ type }: { type: string }): void {

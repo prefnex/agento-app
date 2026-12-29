@@ -7,11 +7,19 @@ import {
 } from "@inertiajs/core";
 import { findAction, type Outcome } from "./actions";
 import { ApiError, type Method, OfflineError } from "./api";
+import { forgetAll, recall, remember } from "./memory";
 import { messagesFor, translate } from "./messages";
 import { oneTime } from "./one_time";
 import { type Flash, findPage, type Page } from "./pages";
 import { session } from "./session";
-import { expireSettings, expireShared, me, sharedProps } from "./shared";
+import {
+  expireSettings,
+  expireShared,
+  forgetShared,
+  me,
+  sharedProps,
+  sharedPropsFromMemory,
+} from "./shared";
 
 /** What the site's server answers an Inertia visit with. */
 export interface InertiaPage {
@@ -51,6 +59,13 @@ const SIGN_IN_CODES = new Set([
   "ACCOUNT_SUSPENDED",
   "TWO_FACTOR_CHALLENGE_EXPIRED",
 ]);
+
+/** The component on screen. Set by the app, because Inertia keeps it. */
+let showing = () => "";
+
+export function tellShowing(read: () => string): void {
+  showing = read;
+}
 
 /** Changes being saved. A page read before they end would show the old data. */
 const saving = new Set<Promise<unknown>>();
@@ -110,7 +125,8 @@ async function problem(
   if (error.status === 401) {
     session.returnTo ??= url;
     await session.signOut();
-    expireShared();
+    forgetShared();
+    forgetAll();
     return visit("/login", options);
   }
   const statePage = STATE_PAGES[error.code];
@@ -181,6 +197,73 @@ export async function visit(
     }
     throw error;
   }
+}
+
+/** A page whose parts are known without asking the server first. */
+function pageAt(url: string): Page | null {
+  const { pathname, searchParams } = new URL(url, "http://app");
+  const found = findPage(pathname);
+  // Some addresses start something in the browser. Those only open on a click.
+  if (!found || found.route.opensBrowser || found.route.for || !session.token) {
+    return null;
+  }
+  const page = found.route.load({
+    params: found.params,
+    query: searchParams,
+  });
+  return page instanceof Promise || "to" in page ? null : page;
+}
+
+/** Reads a page before it is asked for, so it opens at once. */
+export async function prepare(url: string): Promise<void> {
+  if (recall(url)) {
+    return;
+  }
+  try {
+    const page = pageAt(url);
+    if (page) {
+      const props = await evaluate(page, null);
+      const pageMessages = messagesFor(session.locale, page.messages);
+      remember({
+        component: page.component,
+        props: { ...props, pageMessages },
+        url: page.url ?? url,
+      });
+    }
+  } catch {
+    // Opening it will say what is wrong.
+  }
+}
+
+const areaOf = (component: string) => component.split("/")[0];
+
+/**
+ * What can be shown now, before the server answers: the page as it was last
+ * seen, or its outline. `instant_pages.ts` then reads the page itself.
+ */
+function pageForNow(url: string, showing: string): InertiaPage | null {
+  const shared = sharedPropsFromMemory();
+  if (!shared) {
+    return null;
+  }
+  const blank = { version: null, flash: {} };
+  const known = recall(url);
+  if (known) {
+    return { ...blank, ...known, props: { ...known.props, ...shared } };
+  }
+  const page = pageAt(url);
+  // Inside one area the open page is a better thing to look at than an outline.
+  if (!page || areaOf(page.component) === areaOf(showing)) {
+    return null;
+  }
+  return {
+    ...blank,
+    component: page.component.startsWith("chats/")
+      ? "app/opening_chat"
+      : "app/opening",
+    url,
+    props: { ...shared, area: areaOf(page.component) },
+  };
 }
 
 function fieldErrors(error: ApiError): Record<string, string> {
@@ -267,8 +350,16 @@ async function answer(config: HttpRequestConfig): Promise<InertiaPage> {
   const { pathname, search } = new URL(config.url, window.location.href);
   const method = config.method.toUpperCase() as Method;
   const partial = readPartial(config.headers);
+  const url = pathname + search;
 
   if (method === "GET") {
+    // An address that is already open is being read again.
+    if (!partial && url !== currentPath() && saving.size === 0) {
+      const now = pageForNow(url, showing());
+      if (now) {
+        return now;
+      }
+    }
     await Promise.allSettled(saving);
     if (partial) {
       if (partial.only.includes("settingsData")) {
@@ -277,7 +368,7 @@ async function answer(config: HttpRequestConfig): Promise<InertiaPage> {
     } else {
       me.expire();
     }
-    return visit(pathname + search, { partial });
+    return visit(url, { partial });
   }
 
   const outcome = await act(method, pathname, config);

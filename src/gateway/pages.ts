@@ -36,6 +36,8 @@ interface PageRoute {
   /** `guest` pages are for signed-out people only, `any` for everyone. */
   for?: "guest" | "any";
   load: (visit: Visit) => Page | Redirect | Promise<Page | Redirect>;
+  /** Its answer is a page of another site, opened in the browser. */
+  opensBrowser?: true;
   pattern: string;
 }
 
@@ -438,6 +440,7 @@ const PAGES: PageRoute[] = [
   {
     // INT-04: the provider's own page, in the browser.
     pattern: "/connections/:connector/start",
+    opensBrowser: true,
     load: async ({ params, query }) => {
       try {
         await startConnection(params.connector, query);

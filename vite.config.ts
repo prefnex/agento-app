@@ -56,6 +56,10 @@ export default defineConfig(({ mode }) => ({
         find: "@adonisjs/transmit-client",
         replacement: src("overrides/transmit_client.ts"),
       },
+      {
+        find: "@adonisjs/inertia/helpers",
+        replacement: src("overrides/inertia_helpers.ts"),
+      },
       { find: "@generated/registry", replacement: src("site/registry.ts") },
       { find: "~", replacement: src("site/inertia") },
       { find: "#theme", replacement: src("site/theme") },

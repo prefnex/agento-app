@@ -36,9 +36,11 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | --- | --- |
 | `src/site/` | The website's screens, texts and API contract, copied from the core. Never edit it here. |
 | `src/gateway/` | Answers each screen's visits from the API, in place of the website's server. |
-| `src/live/` | The one live connection, and what a screen reads again when something changes. |
+| `src/live/` | The one live connection, what a screen reads again when something changes, and pages that open at once. |
+| `src/window/` | The window's own bar and right-click menu. |
+| `src/screens/` | The outline shown while a page is read for the first time. |
 | `src/platform/` | Sign-in through the browser, downloads, the theme and the password store. |
-| `src/overrides/` | Stands in for the two modules of the site that need a browser session. |
+| `src/overrides/` | Stands in for the modules of the site that need a browser session, or that find its pages. |
 | `src/connect/` | The server's address, and the screen for a server that doesn't answer or is too old. |
 | `src-tauri/` | The native shell. The sign-in token lives in the system's password store. |
 

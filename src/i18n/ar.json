@@ -12,5 +12,23 @@
     "unsupported": "{host} لا يدعم التطبيق بعد",
     "unsupportedHint": "الخادم يعمل، لكن إصدار Agento عليه أقدم من هذا التطبيق. حدّث الخادم، ثم حاول مرة أخرى.",
     "retry": "حاول مرة أخرى"
+  },
+  "window": {
+    "minimize": "تصغير",
+    "maximize": "تكبير",
+    "restore": "استعادة الحجم",
+    "close": "إغلاق"
+  },
+  "menu": {
+    "back": "رجوع",
+    "forward": "تقدّم",
+    "settings": "الإعدادات",
+    "openSite": "فتح الموقع",
+    "cut": "قص",
+    "copy": "نسخ",
+    "paste": "لصق",
+    "selectAll": "تحديد الكل",
+    "openLink": "فتح الرابط",
+    "copyLink": "نسخ الرابط"
   }
 }

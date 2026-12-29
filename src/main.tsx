@@ -7,6 +7,7 @@ import { gateway, type InertiaPage, visit } from "@/gateway/client";
 import { loadMessages } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 import { instance } from "@/gateway/shared";
+import { startInstantPages } from "@/live/instant_pages";
 import { startLive } from "@/live/refresh";
 import {
   finishSignInFromLaunch,
@@ -15,6 +16,7 @@ import {
 import { handleLinks } from "@/platform/downloads";
 import { loadPreviews } from "@/platform/previews";
 import { applyLastTheme, rememberGuestMode } from "@/platform/theme";
+import { frame, openFrame } from "@/window/frame";
 
 function setLanguage(): void {
   document.documentElement.lang = session.locale;
@@ -29,10 +31,11 @@ async function openScreens(page: InertiaPage): Promise<void> {
   data.textContent = JSON.stringify(page);
   const app = document.createElement("div");
   app.id = "app";
-  document.body.replaceChildren(data, app);
+  document.body.replaceChildren(frame, data, app);
 
   http.setClient(gateway);
   startLive();
+  startInstantPages();
   handleLinks();
   loadPreviews();
   rememberGuestMode(() => !session.token);
@@ -60,6 +63,7 @@ async function start(): Promise<void> {
   applyLastTheme();
   setLanguage();
   await loadMessages(session.locale);
+  openFrame();
   try {
     await session.load();
     await checkServer();
@@ -74,7 +78,7 @@ async function start(): Promise<void> {
       throw error;
     }
     const root = document.createElement("div");
-    document.body.replaceChildren(root);
+    document.body.replaceChildren(frame, root);
     createRoot(root).render(<ProblemScreen problem={problem} />);
   }
 }

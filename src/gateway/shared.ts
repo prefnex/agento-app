@@ -28,6 +28,17 @@ class Cached<T> {
     this.reading = null;
   }
 
+  /** The last answer, however old. */
+  get last(): T | null {
+    return this.value;
+  }
+
+  /** Another person signs in: nothing of the last one stays. */
+  forget(): void {
+    this.expire();
+    this.value = null;
+  }
+
   get(): Promise<T> {
     if (this.value !== null && Date.now() - this.readAt < FRESH_FOR_MS) {
       return Promise.resolve(this.value);
@@ -66,6 +77,11 @@ export function expireShared(): void {
   settings.expire();
 }
 
+export function forgetShared(): void {
+  me.forget();
+  settings.forget();
+}
+
 export function expireSettings(): void {
   settings.expire();
 }
@@ -92,8 +108,7 @@ function themeProps(theme: Instance["theme"], mode: string) {
   };
 }
 
-async function common(namespaces: string[]) {
-  await loadMessages(session.locale);
+function common(namespaces: string[]) {
   return {
     errors: {},
     locale: session.locale,
@@ -105,8 +120,9 @@ async function common(namespaces: string[]) {
 
 async function guestProps() {
   const { name, theme } = await instance.get();
+  await loadMessages(session.locale);
   return {
-    ...(await common([])),
+    ...common([]),
     productName: name,
     preferences: themeProps(theme, guestMode()),
   };
@@ -124,8 +140,13 @@ async function memberProps() {
     instance.get(),
   ]);
   session.setLocale(mine.user.locale);
+  await loadMessages(session.locale);
+  return memberPropsOf(mine, sections, about);
+}
+
+function memberPropsOf(mine: Me, sections: Settings | null, about: Instance) {
   return {
-    ...(await common(["settings", "auth"])),
+    ...common(["settings", "auth"]),
     productName: about.name,
     preferences: themeProps(mine.theme, mine.theme.mode),
     user: mine.user,
@@ -145,4 +166,11 @@ async function memberProps() {
 /** The props every page of the site has (its Inertia middleware). */
 export function sharedProps(): Promise<Record<string, unknown>> {
   return session.token ? memberProps() : guestProps();
+}
+
+/** The same from what was read before, or null when something never was. */
+export function sharedPropsFromMemory(): Record<string, unknown> | null {
+  return session.token && me.last && settings.last && instance.last
+    ? memberPropsOf(me.last, settings.last, instance.last)
+    : null;
 }

@@ -19,69 +19,105 @@ body {
 [data-slot="rail"] {
   top: var(--window-bar);
 }
+
 /*
- * The bar and the rail are one surface around the screen: the page's own
- * backdrop, continued, with a tint of the chosen accent. It is opaque, as a
- * long page scrolls under the bar.
+ * The bar, the rail and the panels beside a chat are one surface around the
+ * screen: the page's own backdrop, continued, with a tint of the chosen
+ * accent. It is opaque, as a long page scrolls under the bar.
  */
 :root {
   --rail: 4rem;
+  /* The widths the site gives the panels beside a chat. */
+  --chats-panel: 288px;
+  --assistant-panel: 312px;
+  /* What the surface takes from the two sides of the screen. */
+  --frame-start: var(--rail);
+  --frame-end: 0px;
   --frame-radius: var(--radius-lg);
   /* With no rail, the bar is only the top of the page. */
   --frame-tint: transparent;
 }
-[data-window-bar] :is([data-window-part], [data-slot="rail"]) {
+[data-window-bar]
+  :where(
+    [data-window-part]:not([data-window-part="edge"]),
+    [data-slot="rail"],
+    main + aside.glass-regular,
+    aside.glass-regular:has(+ main)
+  ) {
+  /* Each part shows its own piece of the one backdrop. */
+  --piece-side: left;
+  --piece-x: 0px;
+  --piece-y: var(--window-bar);
+
   background:
     linear-gradient(var(--frame-tint), var(--frame-tint)), var(--backdrop);
+  background-position: var(--piece-side) calc(-1 * var(--piece-x)) top
+    calc(-1 * var(--piece-y));
   background-size: 100vw 100dvh;
-}
-[data-window-part="bar"] {
-  background-position: 0 0;
-}
-[data-window-bar] [data-slot="rail"] {
-  background-position: left 0 top calc(-1 * var(--window-bar));
   border-color: transparent;
   box-shadow: none;
   backdrop-filter: none;
 }
-[data-window-bar][dir="rtl"] [data-slot="rail"] {
-  background-position: right 0 top calc(-1 * var(--window-bar));
+[data-window-bar][dir="rtl"]
+  :where(
+    [data-window-part],
+    [data-slot="rail"],
+    aside.glass-regular:has(+ main)
+  ) {
+  --piece-side: right;
+}
+[data-window-bar] [data-window-part="bar"] {
+  --piece-y: 0px;
+}
+[data-window-bar] aside.glass-regular:has(+ main) {
+  --piece-x: var(--rail);
+}
+[data-window-bar]:not([dir="rtl"])
+  :is(main + aside.glass-regular, [data-window-part="corner-end"]) {
+  --piece-side: right;
 }
 
-/* Where the two meet, the screen has a round corner and a line around it. */
-[data-window-part="corner"],
+/* Where its parts meet, the screen has a round corner and a line around it. */
+[data-window-part="corner-start"],
+[data-window-part="corner-end"],
 [data-window-part="edge"] {
   position: fixed;
-  inset-inline-start: var(--rail);
   top: var(--window-bar);
   z-index: 30;
   display: none;
   pointer-events: none;
 }
-[data-window-part="corner"] {
+[data-window-part^="corner"] {
+  --cut: 100%;
+
   width: var(--frame-radius);
   height: var(--frame-radius);
-  background-position: left calc(-1 * var(--rail)) top
-    calc(-1 * var(--window-bar));
   mask: radial-gradient(
-    circle at 100% 100%,
+    circle at var(--cut) 100%,
     transparent calc(var(--frame-radius) - 0.5px),
     #000 var(--frame-radius)
   );
 }
-[dir="rtl"] [data-window-part="corner"] {
-  background-position: right calc(-1 * var(--rail)) top
-    calc(-1 * var(--window-bar));
-  mask-image: radial-gradient(
-    circle at 0 100%,
-    transparent calc(var(--frame-radius) - 0.5px),
-    #000 var(--frame-radius)
-  );
+[data-window-bar] [data-window-part="corner-start"] {
+  --piece-x: var(--frame-start);
+
+  inset-inline-start: var(--frame-start);
+}
+[data-window-bar] [data-window-part="corner-end"] {
+  --piece-x: var(--frame-end);
+
+  inset-inline-end: var(--frame-end);
+}
+[dir="rtl"] [data-window-part="corner-start"],
+:root:not([dir="rtl"]) [data-window-part="corner-end"] {
+  --cut: 0%;
+}
+[data-window-bar][dir="rtl"] [data-window-part="corner-end"] {
+  --piece-side: left;
 }
 [data-window-bar] [data-window-part="edge"] {
-  inset-inline-end: 0;
+  inset-inline: var(--frame-start) var(--frame-end);
   bottom: 0;
-  background: none;
   border: 0 solid var(--border);
   border-inline-start-width: 1px;
   border-top-width: 1px;
@@ -96,8 +132,23 @@ body {
     );
   }
   :root:has([data-slot="rail"])
-    :is([data-window-part="corner"], [data-window-part="edge"]) {
+    :is([data-window-part="corner-start"], [data-window-part="edge"]) {
     display: block;
+  }
+  :root:has(aside.glass-regular + main) {
+    --frame-start: calc(var(--rail) + var(--chats-panel));
+  }
+}
+@media (width >= 64rem) {
+  :root:has(main + aside.glass-regular) {
+    --frame-end: var(--assistant-panel);
+  }
+  :root:has(main + aside.glass-regular) [data-window-part="corner-end"] {
+    display: block;
+  }
+  :root:has(main + aside.glass-regular) [data-window-part="edge"] {
+    border-inline-end-width: 1px;
+    border-start-end-radius: var(--frame-radius);
   }
 }
 

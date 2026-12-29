@@ -28,7 +28,8 @@ export function openFrame(): void {
         {hasBar ? (
           <>
             <WindowBar />
-            <div data-window-part="corner" />
+            <div data-window-part="corner-start" />
+            <div data-window-part="corner-end" />
             <div data-window-part="edge" />
           </>
         ) : null}

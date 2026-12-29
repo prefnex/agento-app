@@ -22,21 +22,32 @@ fn stay_in_app<R: Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
-/// WebKitGTK decodes video on the graphics card when it can, and on some cards the
-/// character's clips then turn green. They are small, so the CPU decodes them
-/// instead; the card stays as the last resort, for a system with nothing else.
+/// How WebKitGTK plays the character's clips. A value the user set stays.
+///
+/// - It decodes on the graphics card when it can, and on some cards the clips then
+///   turn green. They are small, so the CPU decodes them; the card stays as the last
+///   resort, for a system with nothing else.
+/// - It pauses a video it takes for invisible. The clips are drawn from hidden
+///   videos, so without this the next clip never starts while one is playing.
 #[cfg(target_os = "linux")]
-fn decode_video_on_the_cpu() {
-    const RANKS: &str = "GST_PLUGIN_FEATURE_RANK";
-    if std::env::var_os(RANKS).is_none() {
-        std::env::set_var(RANKS, "vah264dec:1,vah264lpdec:1,vaapih264dec:1");
+fn set_up_video() {
+    for (name, value) in [
+        (
+            "GST_PLUGIN_FEATURE_RANK",
+            "vah264dec:1,vah264lpdec:1,vaapih264dec:1",
+        ),
+        ("WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS", "1"),
+    ] {
+        if std::env::var_os(name).is_none() {
+            std::env::set_var(name, value);
+        }
     }
 }
 
 fn main() {
     // Before any thread or web view starts, since both read the environment.
     #[cfg(target_os = "linux")]
-    decode_video_on_the_cpu();
+    set_up_video();
 
     tauri::Builder::default()
         // First, as its documentation asks. A second launch, such as the browser

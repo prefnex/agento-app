@@ -1,0 +1,306 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "./landing.css" layer(components);
+
+@custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
+@custom-variant glass-off (&:where([data-glass="reduced"], [data-glass="reduced"] *));
+
+/* ===== المقابض (السيرفر بيكتب فوقها في style على <html>) ===== */
+:root {
+  --radius-density: 1;
+  --spacing-density: 1;
+  --app-font: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+}
+
+/* ===== المحايد: فاتح ===== */
+:root {
+  --background: #f6f6f7;
+  --foreground: #111112;
+  --card: #ffffff;
+  --card-foreground: #111112;
+  --muted: #efeff1;
+  --muted-foreground: #62626b;
+  --secondary: #ececef;
+  --secondary-foreground: #111112;
+  --accent: #ececef;
+  --accent-foreground: #111112;
+  --border: rgb(17 17 18 / 0.10);
+  --input: rgb(17 17 18 / 0.14);
+  --destructive: #d92d20;
+  --success: #1a7f37;
+  --warning: #b54708;
+  --on-brand: #ffffff;
+  --glass-edge: rgb(255 255 255 / 0.6);
+  --glass-line: rgb(255 255 255 / 0.5);
+  --shadow-color: 17 17 18;
+  --shadow-strength: 1;
+}
+
+/* ===== المحايد: غامق ===== */
+[data-scheme="dark"] {
+  --background: #111113;
+  --foreground: #f5f5f7;
+  --card: #1b1b1e;
+  --card-foreground: #f5f5f7;
+  --muted: #232327;
+  --muted-foreground: #a1a1aa;
+  --secondary: #2a2a2f;
+  --secondary-foreground: #f5f5f7;
+  --accent: #2a2a2f;
+  --accent-foreground: #f5f5f7;
+  --border: rgb(255 255 255 / 0.10);
+  --input: rgb(255 255 255 / 0.14);
+  --destructive: #ff6b5e;
+  --success: #4ac26b;
+  --warning: #f5a524;
+  --on-brand: #0b0b0c;
+  --glass-edge: rgb(255 255 255 / 0.08);
+  --glass-line: rgb(255 255 255 / 0.08);
+  --shadow-color: 0 0 0;
+  --shadow-strength: 4;
+}
+
+/* ===== اللون المميز: كل preset سطرين ===== */
+:root, [data-accent="blue"] { --brand-light: #0a66d9; --brand-dark: #4c9bff; }
+[data-accent="violet"]   { --brand-light: #6d4ae0; --brand-dark: #a48bff; }
+[data-accent="teal"]     { --brand-light: #0e7c7b; --brand-dark: #3cc4c0; }
+[data-accent="green"]    { --brand-light: #1f7a3a; --brand-dark: #4cc46e; }
+[data-accent="orange"]   { --brand-light: #c2560a; --brand-dark: #ff9a4c; }
+[data-accent="pink"]     { --brand-light: #c2266d; --brand-dark: #ff74b0; }
+[data-accent="graphite"] { --brand-light: #111112; --brand-dark: #f5f5f7; }
+/* "custom": السيرفر بيكتب --brand-light و--brand-dark في style */
+
+:root { --brand: var(--brand-light); }
+[data-scheme="dark"] { --brand: var(--brand-dark); }
+[data-accent="graphite"] { --on-brand: #ffffff; }
+[data-scheme="dark"][data-accent="graphite"] { --on-brand: #0b0b0c; }
+
+:root {
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --ring: var(--brand);
+  --brand-soft: color-mix(in oklab, var(--brand) 14%, transparent);
+  --brand-hover: color-mix(in oklab, var(--brand) 88%, var(--foreground));
+  --destructive-soft: color-mix(in oklab, var(--destructive) 14%, transparent);
+  --success-soft: color-mix(in oklab, var(--success) 14%, transparent);
+  --warning-soft: color-mix(in oklab, var(--warning) 14%, transparent);
+  --backdrop:
+    radial-gradient(900px 640px at 0% 0%, color-mix(in oklab, var(--brand) 30%, transparent), transparent 62%),
+    radial-gradient(760px 600px at 100% 30%, color-mix(in oklab, var(--brand) 18%, transparent), transparent 60%),
+    radial-gradient(900px 700px at 40% 110%, color-mix(in oklab, var(--brand) 20%, transparent), transparent 60%),
+    var(--background);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-hover: var(--brand-hover);
+  --color-ring: var(--ring);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+
+  --font-sans: var(--app-font);
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --spacing: calc(0.25rem * var(--spacing-density));
+
+  --radius-xs: calc(4px * var(--radius-density));
+  --radius-sm: calc(6px * var(--radius-density));
+  --radius-md: calc(10px * var(--radius-density));
+  --radius-lg: calc(14px * var(--radius-density));
+  --radius-xl: calc(20px * var(--radius-density));
+  --radius-2xl: calc(28px * var(--radius-density));
+  --radius-pill: calc(999px * var(--radius-density));
+  --radius-full: 9999px;
+
+  --shadow-elevation-1: 0 1px 2px rgb(var(--shadow-color) / calc(.06 * var(--shadow-strength))), 0 4px 16px rgb(var(--shadow-color) / calc(.06 * var(--shadow-strength)));
+  --shadow-elevation-2: 0 2px 6px rgb(var(--shadow-color) / calc(.08 * var(--shadow-strength))), 0 12px 32px rgb(var(--shadow-color) / calc(.10 * var(--shadow-strength)));
+  --shadow-elevation-3: 0 4px 12px rgb(var(--shadow-color) / calc(.10 * var(--shadow-strength))), 0 24px 64px rgb(var(--shadow-color) / calc(.12 * var(--shadow-strength)));
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* ===== الزجاج: 4 درجات (UI-30..36) ===== */
+@utility glass-thick    { @apply glass-base; --glass-fill: 80%; --glass-blur: 36px; --glass-sat: 180%; }
+@utility glass-regular  { @apply glass-base; --glass-fill: 68%; --glass-blur: 28px; --glass-sat: 170%; }
+@utility glass-thin     { @apply glass-base; --glass-fill: 54%; --glass-blur: 20px; --glass-sat: 160%; }
+@utility glass-ultrathin{ @apply glass-base; --glass-fill: 38%; --glass-blur: 12px; --glass-sat: 150%; }
+@utility glass-card    { @apply glass-base; --glass-fill: 58%; --glass-blur: 24px; --glass-sat: 180%; --glass-shadow: var(--shadow-elevation-1); }
+
+@utility glass-base {
+  background: color-mix(in oklab, var(--card) var(--glass-fill), transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow, var(--shadow-elevation-2));
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background: color-mix(in oklab, var(--card) 94%, transparent);
+  }
+  &:where([data-glass="reduced"] *, [data-glass="reduced"]) {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+@media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+}
+
+/* ===== Rail icon hover animations (outside @utility glass-base) ===== */
+@keyframes rail-bell-ring {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(16deg) scale(1.16); }
+  40% { transform: rotate(-14deg) scale(1.16); }
+  60% { transform: rotate(10deg) scale(1.1); }
+  80% { transform: rotate(-6deg) scale(1.06); }
+}
+@keyframes rail-wiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-11deg) scale(1.16); }
+  55% { transform: rotate(10deg) scale(1.16); }
+  80% { transform: rotate(-4deg) scale(1.08); }
+}
+@keyframes rail-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-5px) scale(1.16); }
+  65% { transform: translateY(1px) scale(1.05); }
+}
+@keyframes rail-pulse-pop {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.24); }
+  70% { transform: scale(1.06); }
+}
+@keyframes rail-tilt {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  40% { transform: rotate(-13deg) translateY(-3px) scale(1.18); }
+  75% { transform: rotate(7deg) scale(1.1); }
+}
+
+[data-slot="rail"] a:hover .rail-anim-bell,
+[data-slot="rail"] button:hover .rail-anim-bell {
+  animation: rail-bell-ring 0.65s ease-in-out;
+}
+[data-slot="rail"] a:hover .rail-anim-wiggle,
+[data-slot="rail"] button:hover .rail-anim-wiggle {
+  animation: rail-wiggle 0.55s ease-in-out;
+}
+[data-slot="rail"] a:hover .rail-anim-bounce,
+[data-slot="rail"] button:hover .rail-anim-bounce {
+  animation: rail-bounce 0.5s ease-out;
+}
+[data-slot="rail"] a:hover .rail-anim-pulse,
+[data-slot="rail"] button:hover .rail-anim-pulse {
+  animation: rail-pulse-pop 0.55s ease-in-out;
+}
+[data-slot="rail"] a:hover .rail-anim-tilt,
+[data-slot="rail"] button:hover .rail-anim-tilt {
+  animation: rail-tilt 0.55s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="rail"] a:hover .rail-anim-bell,
+  [data-slot="rail"] button:hover .rail-anim-bell,
+  [data-slot="rail"] a:hover .rail-anim-wiggle,
+  [data-slot="rail"] button:hover .rail-anim-wiggle,
+  [data-slot="rail"] a:hover .rail-anim-bounce,
+  [data-slot="rail"] button:hover .rail-anim-bounce,
+  [data-slot="rail"] a:hover .rail-anim-pulse,
+  [data-slot="rail"] button:hover .rail-anim-pulse,
+  [data-slot="rail"] a:hover .rail-anim-tilt,
+  [data-slot="rail"] button:hover .rail-anim-tilt {
+    animation: none;
+  }
+}
+
+/* ===== الضغط ===== */
+@utility press {
+  transition: scale var(--duration-fast, 150ms) var(--ease-out), background-color 150ms;
+  &:active:not(:disabled) { scale: 0.98; }
+}
+
+/* Assistant avatar status motion (ACC-28, UI-42): idle breath, working
+   float + spinning ring, paused still. Stopped completely under
+   prefers-reduced-motion and the `[data-motion="reduced"]` selector
+   (the latter emitted by K026's theme engine once it lands). */
+.assistant-avatar { display: block; overflow: visible; }
+.assistant-avatar .agav-eyes { transform-origin: 50px 50px; transform-box: view-box; animation: agav-blink 5s infinite; }
+.assistant-avatar .agav-float { animation: agav-breath 4s ease-in-out infinite; }
+.assistant-avatar.working .agav-float { animation-name: agav-float; }
+.assistant-avatar .agav-ring { transform-origin: 50px 52px; transform-box: view-box; animation: agav-spin 2.4s linear infinite; }
+.assistant-avatar.paused .agav-eyes,
+.assistant-avatar.paused .agav-float,
+.assistant-avatar.paused .agav-ring { animation: none; }
+@keyframes agav-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes agav-breath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+@keyframes agav-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes agav-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .assistant-avatar .agav-eyes,
+  .assistant-avatar .agav-float,
+  .assistant-avatar .agav-ring { animation: none !important; }
+}
+[data-motion="reduced"] .assistant-avatar .agav-eyes,
+[data-motion="reduced"] .assistant-avatar .agav-float,
+[data-motion="reduced"] .assistant-avatar .agav-ring { animation: none !important; }
+
+@layer base {
+  * { @apply border-border; }
+  html { background: var(--backdrop); background-attachment: fixed; }
+  body { @apply text-foreground font-sans antialiased; min-height: 100dvh; }
+  :lang(ar) body { line-height: 1.75; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  }
+  [data-motion="reduced"], [data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+  /* Thin token-colored scrollbars (K027): standard + WebKit, thumb from
+     the foreground token at reduced opacity, transparent track. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
+  }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 28%, transparent);
+    border-radius: var(--radius-pill);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 42%, transparent);
+  }
+}

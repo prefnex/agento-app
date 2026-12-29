@@ -1,0 +1,16 @@
+{
+  "memoryImported": "{count, plural, one {# thing was} other {# things were}} saved to your memory.",
+  "notInApp": "This can be done on the site only.",
+  "offline": "The server can't be reached. Check your internet connection.",
+  "reconnecting": "Connection lost. Reconnecting…",
+  "downloadSaved": "The file was saved.",
+  "downloadFailed": "The file couldn't be downloaded.",
+  "continueInBrowser": "Finish this step in your browser, then come back to the app.",
+  "connect": {
+    "unreachable": "Can't reach {host}",
+    "unreachableHint": "Check your internet connection, or that the server is running.",
+    "unsupported": "{host} doesn't support the app yet",
+    "unsupportedHint": "The server is running, but its version of Agento is older than this app. Update the server, then try again.",
+    "retry": "Try again"
+  }
+}

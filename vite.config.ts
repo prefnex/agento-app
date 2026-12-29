@@ -1,30 +1,58 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { loadEnv } from "vite";
+import { defineConfig } from "vitest/config";
+import { readServerAddress } from "./src/connect/server_address.ts";
 
-// https://vitejs.dev/config/
-export default defineConfig({
+const src = (to: string) => path.resolve(import.meta.dirname, "src", to);
+
+/** From `.env` or the shell. The tests answer for their own server. */
+function serverUrl(mode: string): string {
+  return mode === "test"
+    ? "https://agento.example.com"
+    : readServerAddress(
+        loadEnv(mode, import.meta.dirname, "VITE_").VITE_SERVER_URL
+      );
+}
+
+export default defineConfig(({ mode }) => ({
+  define: {
+    "import.meta.env.VITE_SERVER_URL": JSON.stringify(serverUrl(mode)),
+  },
   plugins: [react(), tailwindcss()],
 
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent vite from obscuring rust errors
+  // Vite clears the terminal, and with it the errors of the Rust side.
   clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
   server: {
+    // The address `tauri.conf.json` opens.
     port: 1420,
     strictPort: true,
-    watch: {
-      // 3. tell vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
-    },
+    watch: { ignored: ["**/src-tauri/**"] },
+  },
+  build: {
+    // The web views of Windows, macOS and Linux that Tauri uses.
+    target: ["chrome111", "safari16.4"],
+    chunkSizeWarningLimit: 1500,
   },
 
-  // Shadcn UI
   resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: src(".") },
+      // What the screens of the site import (see scripts/sync_site.mjs).
+      { find: "~/lib/passkey", replacement: src("overrides/passkey.ts") },
+      {
+        find: "@adonisjs/transmit-client",
+        replacement: src("overrides/transmit_client.ts"),
+      },
+      { find: "@generated/registry", replacement: src("site/registry.ts") },
+      { find: "~", replacement: src("site/inertia") },
+      { find: "#theme", replacement: src("site/theme") },
+    ].map(({ find, replacement }) => ({
+      find: new RegExp(`^${find}(?=/|$)`),
+      replacement,
+    })),
   },
-});
+
+  test: { include: ["tests/**/*.test.ts"], environment: "happy-dom" },
+}));

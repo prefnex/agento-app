@@ -22,7 +22,22 @@ fn stay_in_app<R: Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
+/// WebKitGTK decodes video on the graphics card when it can, and on some cards the
+/// character's clips then turn green. They are small, so the CPU decodes them
+/// instead; the card stays as the last resort, for a system with nothing else.
+#[cfg(target_os = "linux")]
+fn decode_video_on_the_cpu() {
+    const RANKS: &str = "GST_PLUGIN_FEATURE_RANK";
+    if std::env::var_os(RANKS).is_none() {
+        std::env::set_var(RANKS, "vah264dec:1,vah264lpdec:1,vaapih264dec:1");
+    }
+}
+
 fn main() {
+    // Before any thread or web view starts, since both read the environment.
+    #[cfg(target_os = "linux")]
+    decode_video_on_the_cpu();
+
     tauri::Builder::default()
         // First, as its documentation asks. A second launch, such as the browser
         // opening an `agento://` link, hands its link to the running app.

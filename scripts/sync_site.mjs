@@ -36,10 +36,9 @@ const COPIES = [
   ["inertia/app.tsx", "inertia/app.tsx"],
   ["inertia/client.ts", "inertia/client.ts"],
   ["inertia/types.ts", "inertia/types.ts"],
-  ...["components", "css", "hooks", "layouts", "lib", "pages"].map((name) => [
-    `inertia/${name}`,
-    `inertia/${name}`,
-  ]),
+  ...["assets", "components", "css", "hooks", "layouts", "lib", "pages"].map(
+    (name) => [`inertia/${name}`, `inertia/${name}`]
+  ),
   ["app/theme", "theme"],
   ["resources/lang", "lang"],
   [".adonisjs/client/registry/index.ts", "registry.ts"],

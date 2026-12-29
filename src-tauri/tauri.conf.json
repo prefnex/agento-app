@@ -16,7 +16,12 @@
       "icons/icon.ico"
     ],
     "category": "Productivity",
-    "shortDescription": "Your personal AI assistant"
+    "shortDescription": "Your personal AI assistant",
+    "linux": {
+      "deb": {
+        "recommends": ["gstreamer1.0-plugins-good", "gstreamer1.0-libav"]
+      }
+    }
   },
   "productName": "Agento",
   "version": "../package.json",
@@ -36,6 +41,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
         "img-src": "'self' https: blob: data:",
+        "media-src": "'self' blob:",
         "connect-src": "'self' ipc: http://ipc.localhost https: http://localhost:* http://127.0.0.1:* blob:",
         "object-src": "'none'",
         "base-uri": "'self'",

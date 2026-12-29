@@ -2882,7 +2882,7 @@ export interface components {
         LiveMessage: {
             channel: string;
             /** @description Ignore an event whose `type` you do not know. */
-            payload: components["schemas"]["ConversationDraftEvent"] | components["schemas"]["ConversationChangedEvent"] | components["schemas"]["AssistantChangedEvent"] | components["schemas"]["AccountChangedEvent"];
+            payload: components["schemas"]["ConversationDraftEvent"] | components["schemas"]["ConversationChangedEvent"] | components["schemas"]["AssistantChangedEvent"] | components["schemas"]["AssistantExpressionEvent"] | components["schemas"]["AccountChangedEvent"];
         };
         /** @description The reply being written. `text` is all of it so far, not the new part. */
         ConversationDraftEvent: {
@@ -2908,6 +2908,25 @@ export interface components {
         AssistantChangedEvent: {
             /** @constant */
             type: "assistant.changed";
+        };
+        /**
+         * @description What the assistant's character shows now. Nothing is stored, so an app
+         *     that misses one shows its own idle character. New expressions can be
+         *     added: treat one you do not know as null.
+         */
+        AssistantExpressionEvent: {
+            /** @constant */
+            type: "assistant.expression";
+            /**
+             * @description `activity` is what the running turn is doing, null once it ends.
+             *     `assistant` is a feeling the assistant picked itself.
+             * @enum {unknown}
+             */
+            source: "activity" | "assistant";
+            /** @enum {string|null} */
+            expression: "happy" | "greeting" | "listening" | "thinking" | "searching" | "coding" | "approval" | "problem" | "peeking" | "bored" | "yawning" | "celebrating" | "loving" | "coffee" | "reading" | "running" | "scared" | "sleeping" | null;
+            /** @description Only with `assistant`. Keep it until the user's next message. */
+            hold?: boolean;
         };
         /**
          * @description Something of the user's changed, here or on another device: a task, a

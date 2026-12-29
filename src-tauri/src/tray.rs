@@ -54,7 +54,7 @@ pub fn show_window(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
-fn go(app: &AppHandle, to: Option<&str>) {
+pub fn go(app: &AppHandle, to: Option<&str>) {
     show_window(app);
     if let Some(to) = to {
         let _ = app.emit_to(MAIN, OPEN, to);

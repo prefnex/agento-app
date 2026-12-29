@@ -1,6 +1,7 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod notifications;
 mod token;
 mod tray;
 
@@ -70,6 +71,7 @@ fn main() {
             token::read_token,
             token::write_token,
             token::remove_token,
+            notifications::notify,
             tray::set_tray_texts,
             tray::open_from_tray,
             tray::show_tray_panel,

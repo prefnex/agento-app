@@ -9,6 +9,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+# `images` for the app's icon in a notification, which only Linux takes from us.
+notify-rust = { version = "4.19.1", features = ["images_no_default_features"] }
 serde_json = "1"
 # `linux-ksni` reports clicks on the tray icon, which the default library does not.
 tauri = { version = "2.13.1", features = ["tray-icon", "linux-ksni"] }

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { translate } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 import { expireShared } from "@/gateway/shared";
+import { notifyOfReplies } from "./notifications";
 import { liveStream } from "./stream";
 
 /** Several changes at once, such as an action with many steps, read once. */
@@ -95,7 +96,10 @@ export function startLive(): void {
 
   liveStream.listen(onEvent);
   liveStream.onStatus = onStatus;
-  liveStream.onReconnect = () => refresh();
+  liveStream.onReconnect = () => {
+    refresh();
+    notifyOfReplies();
+  };
   window.addEventListener("online", () => liveStream.retryNow());
   window.addEventListener("focus", () => {
     liveStream.retryNow();

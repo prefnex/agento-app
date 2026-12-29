@@ -8,6 +8,7 @@ import { loadMessages } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 import { instance } from "@/gateway/shared";
 import { startInstantPages } from "@/live/instant_pages";
+import { startNotifications } from "@/live/notifications";
 import { startLive } from "@/live/refresh";
 import {
   finishSignInFromLaunch,
@@ -37,6 +38,7 @@ async function openScreens(page: InertiaPage): Promise<void> {
 
   http.setClient(gateway);
   startLive();
+  startNotifications();
   startInstantPages();
   startTray();
   restWhileHidden();

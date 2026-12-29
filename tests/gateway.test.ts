@@ -1,0 +1,146 @@
+import type { HttpRequestConfig } from "@inertiajs/core";
+import { beforeEach, expect, test, vi } from "vitest";
+import { findAction } from "@/gateway/actions";
+import type { Method } from "@/gateway/api";
+import { gateway, type InertiaPage } from "@/gateway/client";
+import { loadMessages } from "@/gateway/messages";
+import { findPage } from "@/gateway/pages";
+import { session } from "@/gateway/session";
+import { expireShared } from "@/gateway/shared";
+
+// Without its types, which are the server's own.
+const { "../src/site/registry.ts": registry } = import.meta.glob<{
+  routes: Record<string, { methods: string[]; pattern: string }>;
+}>("../src/site/registry.ts", { eager: true });
+
+/** Pages and changes that stay on the site, each with its own way in the app. */
+const ONLY_ON_THE_SITE = new Set([
+  // Links in emails, and pages the browser opens for the app.
+  "GET /verify-email/confirm/:token",
+  "GET /confirm-email-change/:token",
+  "GET /reset-password/:token",
+  "POST /reset-password",
+  "GET /connections/:connector/callback",
+  "GET /app/authorize",
+  "POST /app/authorize",
+  // Passkeys go through the browser (overrides/passkey.ts).
+  "POST /login/passkey/options",
+  "POST /login/passkey/verify",
+  "POST /settings/security/passkeys/options",
+  "POST /settings/security/passkeys",
+  "POST /settings/reauth/passkey/options",
+  "POST /settings/reauth/passkey/verify",
+  // Files (platform/downloads.ts and platform/previews.ts).
+  "GET /vault/files/:id/download",
+  "GET /vault/files/:id/preview",
+  "GET /vault/download-all/:token",
+  "GET /settings/security/vault-key/export",
+  "GET /settings/privacy/export/download",
+  // No screen of the site calls these.
+  "POST /privacy/forget/everything",
+  "GET /approvals/:id",
+  "POST /approvals/:id/decide",
+  "POST /approvals/:id/withdraw",
+  // For whoever runs the server.
+  "GET /settings/system",
+]);
+const NOT_SCREENS = /^\/(admin|api|__transmit|health|webhooks|telegram)/;
+
+const USER = { id: "user-1", fullName: "Mona", locale: "en" };
+const answers = new Map<string, { body?: unknown; status: number }>();
+const calls: string[] = [];
+
+function answer(call: string, status: number, body?: unknown): void {
+  answers.set(call, { status, body });
+}
+
+async function visit(
+  method: Method,
+  path: string,
+  config: Partial<HttpRequestConfig> = {}
+): Promise<InertiaPage> {
+  const { data } = await gateway.request({
+    method: method.toLowerCase(),
+    url: new URL(path, window.location.href).href,
+    ...config,
+  } as HttpRequestConfig);
+  return JSON.parse(data);
+}
+
+beforeEach(async () => {
+  answers.clear();
+  calls.length = 0;
+  expireShared();
+  session.connect("https://agento.example.com");
+  session.setLocale("en");
+  await session.signIn("secret");
+  await loadMessages("en");
+  window.history.replaceState(null, "", "/spaces");
+
+  answer("GET /me", 200, {
+    data: { user: USER, theme: { mode: "system" }, ideasCount: 0 },
+  });
+  answer("GET /instance", 200, { data: { apiVersion: "v1" } });
+  answer("GET /settings", 200, { data: {} });
+  answer("GET /spaces", 200, { data: [{ id: "space-1", name: "Home" }] });
+  vi.stubGlobal("fetch", (url: string, { method = "GET" } = {}) => {
+    const call = `${method} ${new URL(url).pathname.replace("/api/v1", "")}`;
+    calls.push(call);
+    const { status, body } = answers.get(call) ?? { status: 404 };
+    return Promise.resolve(
+      new Response(body ? JSON.stringify(body) : null, { status })
+    );
+  });
+});
+
+test("every page and change of the site has its place in the app", () => {
+  const missing = Object.values(registry.routes).flatMap(
+    ({ methods, pattern }) => {
+      const path = pattern
+        .replace(":section", "privacy")
+        .replaceAll(/:\w+\??/g, "x1");
+      return methods
+        .filter((method) => method !== "HEAD")
+        .filter((method) =>
+          method === "GET"
+            ? !findPage(path)
+            : !findAction(method as Method, path)
+        )
+        .map((method) => `${method} ${pattern}`)
+        .filter(
+          (route) => !(ONLY_ON_THE_SITE.has(route) || NOT_SCREENS.test(pattern))
+        );
+    }
+  );
+  expect(missing).toEqual([]);
+});
+
+test("a change is saved, then the page is read again", async () => {
+  answer("POST /spaces", 201, { data: { id: "space-2" } });
+  const page = await visit("POST", "/spaces", { data: { name: "Work" } });
+
+  expect(page.component).toBe("spaces/index");
+  expect(page.flash.success).toBeTruthy();
+  expect(calls.indexOf("POST /spaces")).toBeLessThan(
+    calls.indexOf("GET /spaces")
+  );
+});
+
+test("a refused field shows beside its input", async () => {
+  answer("POST /spaces", 422, {
+    errors: [{ code: "VALIDATION", field: "name", message: "Name it" }],
+  });
+  const page = await visit("POST", "/spaces", { data: {} });
+
+  expect(page.component).toBe("spaces/index");
+  expect(page.props.errors).toEqual({ name: "Name it" });
+});
+
+test("a sign-in that ended opens sign-in, and comes back after it", async () => {
+  answer("GET /spaces", 401, { errors: [{ code: "E_UNAUTHORIZED_ACCESS" }] });
+  const page = await visit("GET", "/spaces");
+
+  expect(page.component).toBe("auth/login");
+  expect(session.token).toBeNull();
+  expect(session.takeReturnTo()).toBe("/spaces");
+});

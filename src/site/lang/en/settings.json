@@ -1,0 +1,485 @@
+{
+  "title": "Settings",
+  "saved": "Settings saved.",
+  "nav": {
+    "account": "Account",
+    "security": "Security",
+    "assistant": "Assistant",
+    "appearance": "Appearance",
+    "approvals": "Approvals",
+    "secrets": "Secrets",
+    "channels": "Channels",
+    "privacy": "Privacy & data",
+    "system": "System status"
+  },
+  "system": {
+    "title": "System status",
+    "description": "Whether the instance's core infrastructure is running — this page is read-only; each fix happens on its own page.",
+    "fix": "Fix",
+    "status": {
+      "ok": "OK",
+      "missing": "Missing",
+      "misconfigured": "Needs setup",
+      "unknown": "Unknown"
+    },
+    "toast": {
+      "message": "{count} system problem(s) need attention — open System status and fix them before users hit them.",
+      "action": "System status"
+    },
+    "update": {
+      "title": "Version & updates",
+      "currentVersion": "Current version",
+      "available": "Update available: {version}",
+      "upToDate": "Up to date",
+      "commandHint": "Run on your server:",
+      "copyCommand": "Copy command",
+      "copied": "Copied",
+      "releaseNotes": "Release notes",
+      "toastMessage": "Agento {version} is available",
+      "toastDescription": "You are running {current}. Upgrade to {latest} for the latest fixes and improvements.",
+      "toastAction": "View update"
+    },
+    "checks": {
+      "unknownDetail": "We could not verify this check right now.",
+      "postgres_vector": {
+        "label": "pgvector extension",
+        "ok": "The vector extension is created in this database.",
+        "notCreated": "The vector extension is available on the server but not created in this database — run CREATE EXTENSION vector as a superuser so memory features (semantic search) work.",
+        "missing": "pgvector is not present on the server at all — install the extension package on PostgreSQL first, then CREATE EXTENSION vector."
+      },
+      "postgres_citext": {
+        "label": "citext extension",
+        "ok": "The citext extension is created in this database.",
+        "notCreated": "The citext extension is available on the server but not created in this database — run CREATE EXTENSION citext as a superuser.",
+        "missing": "The citext extension is not present on the server at all — install the extension package on PostgreSQL first, then CREATE EXTENSION citext."
+      },
+      "redis": {
+        "label": "Redis",
+        "ok": "Redis answers connections.",
+        "unreachable": "Redis is not answering — start Redis and check the REDIS_* settings."
+      },
+      "queues": {
+        "label": "Queues & workers",
+        "ok": "Queues respond and are being consumed ({waiting} job(s) waiting).",
+        "unreachable": "Queues are not responding — Redis is likely down or misconfigured.",
+        "stale": "{waiting} job(s) have been waiting over 5 minutes with nothing consuming them — likely no workers are running; start the worker process."
+      },
+      "masterKey": {
+        "label": "Master key",
+        "ok": "The master key is configured and readable from the key provider.",
+        "unconfigured": "The master key is not configured — set KEY_PROVIDER and MASTER_KEY/MASTER_KEY_PATH on the server."
+      },
+      "aiProvider": {
+        "label": "AI provider (chat)",
+        "ok": "You have {count} ready chat provider(s).",
+        "missing": "No ready chat provider yet — link a provider and enable a chat model on it."
+      },
+      "telegram": {
+        "label": "Telegram bot",
+        "ok": "The Telegram bot token is configured.",
+        "unconfigured": "The Telegram bot token is not configured — set it in channel settings."
+      },
+      "mail": {
+        "label": "Mail (SMTP)",
+        "ok": "Mail is configured and ready to send.",
+        "unconfigured": "Mail is not configured — set up mail so system emails can be delivered."
+      },
+      "embedding_model": {
+        "label": "Embedding model",
+        "ok": "An embedding model (1024 dimensions) is enabled and ready ({count} provider(s)).",
+        "missing": "No embedding model is enabled yet — enable an embedding-capable model with 1024 dimensions so the assistant can remember semantically."
+      },
+      "disk": {
+        "label": "Disk space",
+        "ok": "The disk has {freePercent}% free (minimum {warnPercent}%).",
+        "low": "The disk is almost full: only {freePercent}% free (minimum {warnPercent}%) — free up space.",
+        "unknown": "We could not read the disk space."
+      },
+      "storage_backends": {
+        "label": "Storage backends",
+        "ok": "At least one storage backend is active.",
+        "missing": "No active storage backend — add one on the Storage backends page so uploads work."
+      }
+    }
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Standing pre-approvals let the assistant act on recurring things without asking each time — always for one action type, one named counterparty, and within your limits.",
+    "empty": "No standing approvals yet.",
+    "created": "Standing approval created.",
+    "cancelled": "Standing approval cancelled.",
+    "cancel": "Cancel",
+    "counterparty": "Counterparty",
+    "actionType": "Action type",
+    "amountCapMinor": "Amount cap (minor units)",
+    "currency": "Currency",
+    "expiresInDays": "Expires in days (max 30)",
+    "create": "Create standing approval",
+    "expiresAt": "Expires",
+    "errors": {
+      "paymentCapRequired": "Payments need an amount cap.",
+      "counterpartyRequired": "Amount-bearing approvals need a named counterparty.",
+      "currencyRequired": "Amount-bearing approvals need a currency.",
+      "expiryTooFar": "Standing approvals expire within 30 days.",
+      "expiryInPast": "The expiry must be in the future.",
+      "notPreapprovable": "This action type cannot be pre-approved.",
+      "passwordSharingRefused": "Passwords and secrets can never be pre-approved.",
+      "invalidAmount": "The amount cap must be a non-negative whole number.",
+      "invalidConstraints": "Those window constraints are invalid.",
+      "notFound": "Standing approval not found."
+    }
+  },
+  "assistant": {
+    "title": "Assistant",
+    "avatar": {
+      "title": "Assistant avatar"
+    },
+    "name": {
+      "label": "Assistant name"
+    },
+    "personality": {
+      "label": "Personality"
+    },
+    "style": {
+      "label": "Communication style"
+    },
+    "description": {
+      "label": "Custom description",
+      "hint": "Tell your assistant how it should sound, beyond the presets."
+    },
+    "noPreset": "None",
+    "save": "Save changes",
+    "errors": {
+      "invalidPreset": "The selected preset is not available for this choice.",
+      "presetNotFound": "The selected preset was not found.",
+      "descriptionNotAllowed": "Custom assistant descriptions are currently disabled by the administrator.",
+      "descriptionTooLong": "The custom description is too long."
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "saved": "Appearance saved.",
+    "mode": {
+      "title": "Mode"
+    },
+    "accent": {
+      "title": "Accent",
+      "fromAvatar": "From assistant avatar",
+      "adminSetNotice": "Appearance is set by the instance administrator"
+    },
+    "accents": {
+      "blue": "Blue",
+      "violet": "Violet",
+      "teal": "Teal",
+      "green": "Green",
+      "orange": "Orange",
+      "pink": "Pink",
+      "graphite": "Graphite"
+    },
+    "style": {
+      "title": "Style",
+      "soft": "Soft",
+      "round": "Round",
+      "compact": "Compact",
+      "sharp": "Sharp"
+    },
+    "accessibility": {
+      "title": "Accessibility",
+      "reduceTransparency": "Reduce transparency",
+      "reduceTransparencyHint": "Glass surfaces become solid without blur.",
+      "reduceMotion": "Reduce motion",
+      "reduceMotionHint": "Animations are turned off."
+    },
+    "quiet": {
+      "title": "Quiet hours for notifications",
+      "hint": "Non-urgent task notifications wait until quiet hours end (your timezone). Empty uses the default 23:00–07:00.",
+      "start": "Quiet hours start",
+      "end": "Quiet hours end"
+    },
+    "errors": {
+      "choiceNotAllowed": "That appearance choice is not available."
+    }
+  },
+  "security": {
+    "title": "Security",
+    "passwordChanged": "Your password has been changed.",
+    "password": {
+      "title": "Password",
+      "currentPassword": {
+        "label": "Current password"
+      },
+      "submit": "Change password",
+      "submitting": "Changing…"
+    },
+    "reauthPrompt": "For your security, confirm your password before changing it.",
+    "reauthButton": "Confirm password",
+    "vaultKey": {
+      "title": "Vault key",
+      "description": "Your vault key encrypts your files and secrets. You can download a copy any time, or replace it if it may have leaked.",
+      "export": "Download my key",
+      "rotate": "Replace my key",
+      "rotating": "Replacing your key… {done} of {total} items updated.",
+      "rotateTitle": "Replace your vault key?",
+      "rotateBody": "A new key is minted and everything the old key protected is re-encrypted under it in the background: your saved secrets and your files' keys. Your files themselves stay as they are unless you choose the option below. This cannot be undone.",
+      "reencryptFiles": "Also re-encrypt my files",
+      "reencryptFilesHint": "Only needed if your key leaked together with copies of your files. Every file is re-encrypted under a fresh key; this can take a while for large vaults.",
+      "cancel": "Cancel",
+      "rotateConfirm": "Replace key",
+      "rotationStarted": "Key replacement started. Your secrets and file keys are being re-encrypted in the background.",
+      "rotationAlreadyRunning": "Your key is already being replaced.",
+      "rotationResumed": "Key replacement was resumed and continues in the background.",
+      "rotationInProgress": "Your vault key is being replaced. Try exporting again once it finishes."
+    },
+    "twoFactorRequired": "Two-factor authentication is required for your account. Set it up to continue.",
+    "twoFactorMandatory": "Two-factor authentication is required for your account and cannot be turned off.",
+    "twoFactorNotEnabled": "Two-factor authentication is not enabled for this account.",
+    "twoFactorEnabled": "Two-factor authentication is now on.",
+    "twoFactorDisabled": "Two-factor authentication is now off.",
+    "recoveryCodesRegenerated": "New recovery codes were created. The old codes no longer work.",
+    "passkeyRemoved": "Passkey removed.",
+    "deviceRevoked": "Device signed out.",
+    "otherDevicesRevoked": "All other devices have been signed out.",
+    "passkeys": {
+      "title": "Passkeys",
+      "empty": "No passkeys yet. Add one to sign in with your fingerprint, face, or security key.",
+      "add": "Add a passkey",
+      "addSubtitle": "Name this passkey, then confirm with your fingerprint, face, or security key.",
+      "nameLabel": "Passkey name",
+      "namePlaceholder": "e.g. Laptop fingerprint",
+      "addConfirm": "Add passkey",
+      "adding": "Adding…",
+      "delete": "Delete",
+      "deleteTitle": "Delete this passkey?",
+      "deleteBody": "You will no longer be able to sign in with this passkey. This cannot be undone.",
+      "cancel": "Cancel",
+      "added": "Added {date}",
+      "lastUsed": "Last used {date}",
+      "neverUsed": "Never used",
+      "defaultName": "Passkey"
+    },
+    "devices": {
+      "title": "Devices",
+      "current": "Current device",
+      "unknown": "Unknown",
+      "signedIn": "Signed in {date}",
+      "signOut": "Sign out",
+      "signOutTitle": "Sign out of this device?",
+      "signOutBody": "This device will be signed out and will no longer be able to access your account.",
+      "revokeOthers": "Sign out of all other devices",
+      "revokeOthersTitle": "Sign out of all other devices?",
+      "revokeOthersBody": "Every other device will be signed out immediately. This device will stay signed in.",
+      "cancel": "Cancel",
+      "attribution": "IP Geolocation by DB-IP"
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "enabled": "On",
+      "disabled": "Off",
+      "mandatory": "Required for this account",
+      "remainingCodes": "{count} recovery codes left",
+      "setup": "Set up two-factor authentication",
+      "setupTitle": "Set up authenticator app",
+      "setupSubtitle": "Scan the QR code with your authenticator app, or enter the key manually. Then enter the 6-digit code to confirm.",
+      "manualKey": "Manual key",
+      "confirmCodeLabel": "6-digit code",
+      "confirm": "Confirm and enable",
+      "confirming": "Confirming…",
+      "cancel": "Cancel",
+      "regenerate": "Regenerate recovery codes",
+      "regenerating": "Regenerating…",
+      "disable": "Turn off two-factor authentication",
+      "disableTitle": "Turn off two-factor authentication?",
+      "disableBody": "Anyone with your password could sign in without a second factor. You can turn this back on any time.",
+      "disableConfirm": "Turn off",
+      "disabling": "Turning off…",
+      "recoveryCodesTitle": "Save your recovery codes",
+      "recoveryCodesBody": "Each code works once. Store them somewhere safe — they are only shown this once.",
+      "recoveryCodesDone": "I've saved them"
+    }
+  },
+  "account": {
+    "emailChangeRequested": "We sent a confirmation link to your new email address.",
+    "emailChanged": "Your email address has been changed.",
+    "emailChangeInvalidLink": "This email change link is invalid or has expired.",
+    "emailReauthPrompt": "For your security, confirm your password before changing your email address.",
+    "lifecycle": {
+      "paused": "Assistant paused.",
+      "resumed": "Assistant resumed.",
+      "assistant": {
+        "title": "Assistant",
+        "active": "Active",
+        "paused": "Paused",
+        "pausedUntil": "Paused until {date}",
+        "pausedIndefinitely": "Paused until you resume it",
+        "duration": {
+          "label": "Pause duration",
+          "1h": "1 hour",
+          "24h": "24 hours",
+          "7d": "7 days",
+          "indefinite": "Until I resume"
+        },
+        "pause": "Pause assistant",
+        "pausing": "Pausing…",
+        "resume": "Resume assistant",
+        "resuming": "Resuming…",
+        "hint": "Pausing stops background work, reminders, and notifications. Your data stays intact."
+      },
+      "close": {
+        "title": "Close account",
+        "hint": "Closing your account signs you out of every device. You can sign back in during the grace period to reopen it with all your data intact.",
+        "action": "Close account",
+        "confirmTitle": "Close your account?",
+        "confirmBody": "Your account will be closed and every device will be signed out. You can sign in again within {days} days to reopen it with all your data intact; after that it will be permanently deleted. Download or export your files before closing if you need them.",
+        "confirm": "Close account",
+        "cancel": "Cancel"
+      }
+    },
+    "email": {
+      "title": "Email address",
+      "newEmail": {
+        "label": "New email"
+      },
+      "submit": "Request email change",
+      "submitting": "Sending…",
+      "hint": "We will email a confirmation link to the new address and a warning to your current address."
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "fullName": {
+      "label": "Full name"
+    },
+    "email": {
+      "label": "Email"
+    },
+    "locale": {
+      "label": "Language"
+    },
+    "timezone": {
+      "label": "Time zone"
+    },
+    "save": "Save changes"
+  },
+  "secrets": {
+    "title": "Secrets",
+    "description": "Your API keys and sign-in tokens live here, encrypted. The assistant uses them without ever seeing them, and each one can only be sent to the one service you name.",
+    "empty": "No secrets yet.",
+    "label": "Label",
+    "kind": "Kind",
+    "allowedHost": "Allowed host",
+    "value": "Value",
+    "valueHint": "Entered values are encrypted and never shown again.",
+    "aiProvider": "AI provider",
+    "expiresAt": "Expires (optional, ISO date)",
+    "createdAt": "Created",
+    "rotatedAt": "Last rotated",
+    "create": "Add secret",
+    "rotate": "Replace value",
+    "delete": "Delete",
+    "kinds": {
+      "oauthAccess": "OAuth access token",
+      "oauthRefresh": "OAuth refresh token",
+      "apiKey": "API key",
+      "byok": "BYOK provider key"
+    },
+    "deleteConfirm": {
+      "title": "Delete this secret?",
+      "body": "The assistant will no longer be able to use this credential for its service.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "created": "Secret added.",
+    "rotated": "Secret value replaced.",
+    "deleted": "Secret deleted.",
+    "errors": {
+      "notFound": "Secret not found.",
+      "invalid": "Those secret details are not valid."
+    }
+  },
+  "channels": {
+    "title": "Channels",
+    "description": "Link messaging channels to your account so you can talk to your assistant from them, and unlink any time.",
+    "kinds": {
+      "telegram": "Telegram"
+    },
+    "telegram": {
+      "title": "Telegram",
+      "hint": "Link your Telegram account so you can talk to your assistant from the bot.",
+      "link": "Link Telegram",
+      "linking": "Generating code…",
+      "codeLabel": "Your linking code",
+      "codeHint": "Send this to the bot:",
+      "codeHintWithBot": "Send this to {bot}:",
+      "openBot": "Open the bot",
+      "expiresIn": "Expires in {time}",
+      "expired": "This code has expired.",
+      "regenerate": "Generate a new code",
+      "refresh": "I've linked it — refresh",
+      "linked": "Linked",
+      "linkedOn": "Linked on {date}",
+      "unknownName": "Telegram account",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Telegram?",
+      "unlinkBody": "Messages from this Telegram account will no longer reach your assistant.",
+      "unlinkConfirm": "Unlink",
+      "cancel": "Cancel",
+      "unlinked": "Telegram account unlinked."
+    }
+  },
+  "privacy": {
+    "title": "Privacy & data",
+    "description": "Your data stays yours: it is never sold, shared, or used to train models. These settings control what is saved here and how long it is kept.",
+    "autoMemory": {
+      "label": "Auto-save to memory",
+      "hint": "When on, the assistant may save useful facts from your chats to memory automatically."
+    },
+    "import": {
+      "label": "Import your memory from another AI",
+      "hint": "Paste an answer from another assistant and review what gets saved."
+    },
+    "retention": {
+      "label": "Keep messages for",
+      "forever": "Forever",
+      "days": "{days} days",
+      "defaultHint": "Default: {choice}",
+      "invalidChoice": "That retention choice is not available.",
+      "saved": "Message retention updated."
+    },
+    "vaultKey": {
+      "label": "Vault key",
+      "hint": "Export or rotate the key that encrypts your vault files.",
+      "action": "Manage vault key"
+    },
+    "export": {
+      "label": "Export your data",
+      "hint": "A JSON archive of your profile, memories, conversations, tasks and activity. Vault file contents and secret values are not included — vault files have their own download, secrets stay metadata-only.",
+      "request": "Request export",
+      "pending": "Preparing your export…",
+      "ready": "Your export is ready.",
+      "download": "Download export",
+      "requestedAt": "Requested {date}",
+      "unavailable": "Export is turned off on this instance for now.",
+      "vaultLink": "Download your vault files",
+      "errors": {
+        "notFound": "That export is not available.",
+        "unavailable": "Data export is not available on this instance right now."
+      }
+    },
+    "forget": {
+      "label": "Forget something",
+      "hint": "Erase specific memories, conversations or files — you review exactly what goes first."
+    },
+    "erase": {
+      "label": "Erase everything",
+      "hint": "Erases all your memories, messages, files and derived data. Your account and sign-in stay.",
+      "action": "Erase everything…",
+      "word": "erase",
+      "dialogTitle": "Erase everything?",
+      "dialogBody": "Type {word} to continue. You will then confirm your password, and review exactly what will be erased before anything is deleted.",
+      "placeholder": "Type {word}",
+      "confirm": "Continue",
+      "cancel": "Cancel",
+      "invalidWord": "Type the confirmation word exactly as shown to continue."
+    }
+  }
+}

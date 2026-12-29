@@ -3,9 +3,22 @@
   "extends": ["ultracite/biome/core", "ultracite/biome/react"],
   "files": {
     "includes": [
-      // Shadcn UI components are often not out-of-the-box compatible with Biome's rules.
-      // So it's easier to just exclude them from linting and formatting.
-      "!**/components/ui"
+      "!src/site",
+      "!src/gateway/api_types.d.ts",
+      "!src-tauri/target",
+      "!src-tauri/gen",
+      "!dist"
     ]
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        // The same file names as the core.
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": { "filenameCases": ["snake_case"] }
+        }
+      }
+    }
   }
 }

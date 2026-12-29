@@ -1,0 +1,54 @@
+import { Head } from '@inertiajs/react'
+import AppFullBleedLayout from '~/layouts/app_full_bleed'
+import ChatsWorkspace, {
+  type ChatHistoryPage,
+  type ChatSidebarActivity,
+  type ChatSidebarMemory,
+  type ChatSidebarReminder,
+} from '~/components/chats/chats_workspace'
+import { useTranslation } from '~/hooks/use_translation'
+import type { Data } from '@generated/data'
+import type { InertiaProps } from '~/types'
+
+type PageProps = InertiaProps<{
+  chats: Data.Chats.ChatSummary[]
+  conversation?: Data.Chats.ChatConversation | null
+  canSend?: boolean
+  history?: ChatHistoryPage | null
+  olderHistory?: ChatHistoryPage | null
+  upcomingReminders?: ChatSidebarReminder[]
+  recentActivity?: ChatSidebarActivity[]
+  pendingApprovalsCount?: number
+  memorySummary?: ChatSidebarMemory
+}>
+
+export default function ChatsIndex({
+  chats,
+  conversation = null,
+  canSend = false,
+  history = null,
+  upcomingReminders = [],
+  recentActivity = [],
+  pendingApprovalsCount = 0,
+  memorySummary,
+}: PageProps) {
+  const { t } = useTranslation()
+
+  return (
+    <>
+      <Head title={t('conversations.chats.title')} />
+      <ChatsWorkspace
+        chats={chats}
+        conversation={conversation}
+        canSend={canSend}
+        history={history}
+        upcomingReminders={upcomingReminders}
+        recentActivity={recentActivity}
+        pendingApprovalsCount={pendingApprovalsCount}
+        memorySummary={memorySummary}
+      />
+    </>
+  )
+}
+
+ChatsIndex.layout = [AppFullBleedLayout]

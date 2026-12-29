@@ -25,7 +25,13 @@ export function openFrame(): void {
       <DirectionProvider
         direction={document.documentElement.dir === "rtl" ? "rtl" : "ltr"}
       >
-        {hasBar ? <WindowBar /> : null}
+        {hasBar ? (
+          <>
+            <WindowBar />
+            <div data-window-part="corner" />
+            <div data-window-part="edge" />
+          </>
+        ) : null}
         <ContextMenu />
       </DirectionProvider>
     </StrictMode>

@@ -5,10 +5,7 @@ import { Mark } from "@/connect/mark";
 import { translate } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 
-const appWindow = getCurrentWindow();
 const DOUBLE_CLICK_MS = 400;
-/** macOS keeps its own three buttons, drawn over the bar. */
-const isMac = systemType() === "macos";
 
 const ICONS = {
   minimize: "M2.5 6h7",
@@ -28,10 +25,10 @@ function WindowButton({
   return (
     <button
       aria-label={label}
-      className={`flex h-full w-11 items-center justify-center text-muted-foreground outline-none transition-colors focus-visible:bg-muted ${
+      className={`flex size-8 items-center justify-center rounded-pill text-muted-foreground outline-none transition-colors focus-visible:bg-brand-soft ${
         action === "close"
           ? "hover:bg-destructive hover:text-white"
-          : "hover:bg-muted hover:text-foreground"
+          : "hover:bg-brand-soft hover:text-brand"
       }`}
       onClick={onClick}
       tabIndex={-1}
@@ -56,6 +53,9 @@ function WindowButton({
 
 /** The top of the window: move it, and minimize, maximize or close it. */
 export function WindowBar() {
+  const [appWindow] = useState(getCurrentWindow);
+  /** macOS keeps its own three buttons, drawn over the bar. */
+  const [isMac] = useState(() => systemType() === "macos");
   const pressedAt = useRef(0);
   const [isMaximized, setIsMaximized] = useState(false);
   // The language is known only after the account is read.
@@ -71,7 +71,7 @@ export function WindowBar() {
       observer.disconnect();
       stop.then((run) => run());
     };
-  }, []);
+  }, [appWindow]);
 
   /**
    * The system takes the pointer when a drag starts, so the web view counts
@@ -97,19 +97,20 @@ export function WindowBar() {
     // Left to right in Arabic too: the buttons stay where every window has them.
     // biome-ignore lint/a11y/noStaticElementInteractions: the system has its own keys for this
     <header
-      className="glass-regular fixed inset-x-0 top-0 z-100 flex h-(--window-bar) select-none items-center rounded-none border-x-0 border-t-0 border-b"
+      className="fixed inset-x-0 top-0 z-100 flex h-(--window-bar) select-none items-center"
+      data-window-part="bar"
       dir="ltr"
       onMouseDown={onPress}
     >
       {isMac ? null : (
         <>
-          <span className="pointer-events-none flex w-16 shrink-0 justify-center text-foreground">
+          <span className="pointer-events-none flex w-16 shrink-0 justify-center text-brand">
             <Mark size={18} />
           </span>
-          <span className="pointer-events-none font-medium text-muted-foreground text-xs">
+          <span className="pointer-events-none font-medium text-foreground/80 text-xs">
             Agento
           </span>
-          <div className="ms-auto flex h-full">
+          <div className="ms-auto flex items-center gap-1 pe-2">
             <WindowButton
               action="minimize"
               onClick={() => appWindow.minimize()}

@@ -19,6 +19,102 @@ body {
 [data-slot="rail"] {
   top: var(--window-bar);
 }
+/*
+ * The bar and the rail are one surface around the screen: the page's own
+ * backdrop, continued, with a tint of the chosen accent. It is opaque, as a
+ * long page scrolls under the bar.
+ */
+:root {
+  --rail: 4rem;
+  --frame-radius: var(--radius-lg);
+  /* With no rail, the bar is only the top of the page. */
+  --frame-tint: transparent;
+}
+[data-window-bar] :is([data-window-part], [data-slot="rail"]) {
+  background:
+    linear-gradient(var(--frame-tint), var(--frame-tint)), var(--backdrop);
+  background-size: 100vw 100dvh;
+}
+[data-window-part="bar"] {
+  background-position: 0 0;
+}
+[data-window-bar] [data-slot="rail"] {
+  background-position: left 0 top calc(-1 * var(--window-bar));
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+[data-window-bar][dir="rtl"] [data-slot="rail"] {
+  background-position: right 0 top calc(-1 * var(--window-bar));
+}
+
+/* Where the two meet, the screen has a round corner and a line around it. */
+[data-window-part="corner"],
+[data-window-part="edge"] {
+  position: fixed;
+  inset-inline-start: var(--rail);
+  top: var(--window-bar);
+  z-index: 30;
+  display: none;
+  pointer-events: none;
+}
+[data-window-part="corner"] {
+  width: var(--frame-radius);
+  height: var(--frame-radius);
+  background-position: left calc(-1 * var(--rail)) top
+    calc(-1 * var(--window-bar));
+  mask: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--frame-radius) - 0.5px),
+    #000 var(--frame-radius)
+  );
+}
+[dir="rtl"] [data-window-part="corner"] {
+  background-position: right calc(-1 * var(--rail)) top
+    calc(-1 * var(--window-bar));
+  mask-image: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--frame-radius) - 0.5px),
+    #000 var(--frame-radius)
+  );
+}
+[data-window-bar] [data-window-part="edge"] {
+  inset-inline-end: 0;
+  bottom: 0;
+  background: none;
+  border: 0 solid var(--border);
+  border-inline-start-width: 1px;
+  border-top-width: 1px;
+  border-start-start-radius: var(--frame-radius);
+}
+@media (width >= 48rem) {
+  :root:has([data-slot="rail"]) {
+    --frame-tint: color-mix(
+      in oklab,
+      color-mix(in oklab, var(--card), var(--brand) 14%) 62%,
+      transparent
+    );
+  }
+  :root:has([data-slot="rail"])
+    :is([data-window-part="corner"], [data-window-part="edge"]) {
+    display: block;
+  }
+}
+
+/* A dialog dims the bar with the rest, and its buttons still work. */
+[data-window-part="bar"]::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+:root:has([data-slot="dialog-backdrop"]) [data-window-part="bar"]::after {
+  background: rgb(0 0 0 / 10%);
+}
+:root:has([data-slot="alert-dialog-backdrop"]) [data-window-part="bar"]::after {
+  background: rgb(0 0 0 / 30%);
+}
+
 /* Not the ones in a dialog, which scroll inside it. */
 #app header[data-scrolled] {
   top: calc(var(--window-bar) + 1rem);

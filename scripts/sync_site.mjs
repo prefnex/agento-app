@@ -7,7 +7,16 @@
  * `src/site/` is generated: change a screen in the core, then run this.
  */
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -56,17 +65,16 @@ function isWanted(source) {
   );
 }
 
-await rm(TARGET, { recursive: true, force: true });
-await mkdir(TARGET, { recursive: true });
+const fresh = await mkdtemp(path.join(tmpdir(), "agento-site-"));
 for (const [from, to] of COPIES) {
-  await cp(path.join(core, from), path.join(TARGET, to), {
+  await cp(path.join(core, from), path.join(fresh, to), {
     recursive: true,
     filter: isWanted,
   });
 }
 
 // The theme helper that reads an HTTP request is of no use here.
-await rm(path.join(TARGET, "theme/request_theme.ts"), { force: true });
+await rm(path.join(fresh, "theme/request_theme.ts"), { force: true });
 
 const git = (...args) =>
   execFileSync("git", ["-C", core, ...args], { encoding: "utf8" }).trim();
@@ -76,9 +84,42 @@ const version = {
     git("status", "--porcelain", "--", ...COPIES.map(([from]) => from)) !== "",
 };
 await writeFile(
-  path.join(TARGET, "VERSION.json"),
+  path.join(fresh, "VERSION.json"),
   `${JSON.stringify(version, null, 2)}\n`
 );
+
+/** The files under a folder, as paths inside it. */
+async function filesIn(folder) {
+  const entries = await readdir(folder, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(folder, path.join(entry.parentPath, entry.name))
+    );
+}
+
+// Only what changed is written, and nothing disappears on the way: a running
+// `tauri dev` that reads a file while it is missing stays on that error.
+await mkdir(TARGET, { recursive: true });
+const wanted = await filesIn(fresh);
+for (const file of wanted) {
+  const target = path.join(TARGET, file);
+  const content = await readFile(path.join(fresh, file));
+  const current = await readFile(target).catch(() => null);
+  if (!current?.equals(content)) {
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+}
+for (const file of await filesIn(TARGET)) {
+  if (!wanted.includes(file)) {
+    await rm(path.join(TARGET, file));
+  }
+}
+await rm(fresh, { recursive: true, force: true });
 
 const { name } = JSON.parse(
   await readFile(path.join(core, "package.json"), "utf8")

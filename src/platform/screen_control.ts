@@ -6,6 +6,11 @@ export async function readSupport(): Promise<Schema<"ScreenControlSupport"> | nu
   return isTauri() ? await invoke("screen_control_support") : null;
 }
 
+/** What this computer is, in short. Read when the app starts, and kept on it. */
+export async function readDevice(): Promise<Schema<"DeviceSystem"> | null> {
+  return isTauri() ? await invoke("read_device") : null;
+}
+
 export async function openPermissions(): Promise<void> {
   await invoke("open_screen_control_permissions");
 }

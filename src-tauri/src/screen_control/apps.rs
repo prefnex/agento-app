@@ -1,6 +1,7 @@
 //! Opens an installed program by its name (P026 SCN-15), the way the system's own menu
 //! does. The list stays here: the server only learns whether there was one.
 
+use std::path::PathBuf;
 use tauri::{AppHandle, Runtime};
 
 const NOT_FOUND: &str = "app_not_found";
@@ -81,9 +82,10 @@ fn pick(asked: &str, programs: &[Vec<String>]) -> Result<usize, &'static str> {
 }
 
 #[cfg(target_os = "linux")]
-mod system {
+pub mod system {
     use super::{pick, NOT_OPENED};
     use gtk::{gio, prelude::*};
+    use std::path::Path;
 
     /// Ours alone, for the web view.
     const NOT_FOR_OTHERS: [&str; 2] = [
@@ -91,7 +93,7 @@ mod system {
         "WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS",
     ];
 
-    pub fn open(asked: &str) -> Result<(), &'static str> {
+    pub fn open(asked: &str, file: Option<&Path>) -> Result<(), &'static str> {
         let programs: Vec<gio::AppInfo> = gio::AppInfo::all()
             .into_iter()
             .filter(|program| program.should_show())
@@ -116,12 +118,13 @@ mod system {
                 .collect()
             })
             .collect();
+        let files: Vec<gio::File> = file.map(gio::File::for_path).into_iter().collect();
         let context = gio::AppLaunchContext::new();
         for name in NOT_FOR_OTHERS {
             context.unsetenv(name);
         }
         programs[pick(asked, &names)?]
-            .launch(&[], Some(&context))
+            .launch(&files, Some(&context))
             .map_err(|_| NOT_OPENED)
     }
 }
@@ -129,9 +132,13 @@ mod system {
 #[cfg(target_os = "macos")]
 mod system {
     use super::{pick, NOT_OPENED};
-    use std::{fs, path::PathBuf, process::Command};
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+        process::Command,
+    };
 
-    pub fn open(asked: &str) -> Result<(), &'static str> {
+    pub fn open(asked: &str, file: Option<&Path>) -> Result<(), &'static str> {
         let home = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Applications"));
         let folders = [
             "/Applications",
@@ -158,7 +165,9 @@ mod system {
             })
             .collect();
         let done = Command::new("open")
+            .arg("-a")
             .arg(&programs[pick(asked, &names)?])
+            .args(file)
             .status();
         done.is_ok_and(|status| status.success())
             .then_some(())
@@ -170,7 +179,7 @@ mod system {
 mod system {
     use super::{pick, NOT_OPENED};
     use serde::Deserialize;
-    use std::{os::windows::process::CommandExt, process::Command};
+    use std::{os::windows::process::CommandExt, path::Path, process::Command};
 
     const NO_WINDOW: u32 = 0x0800_0000;
     /// What the Start menu lists, with the apps of the store. Nothing from the server is in
@@ -186,7 +195,11 @@ mod system {
         id: String,
     }
 
-    pub fn open(asked: &str) -> Result<(), &'static str> {
+    pub fn open(asked: &str, file: Option<&Path>) -> Result<(), &'static str> {
+        // The Start menu starts a program with nothing.
+        if file.is_some() {
+            return Err("file_not_supported");
+        }
         let listed = Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", LIST])
             .creation_flags(NO_WINDOW)
@@ -208,15 +221,19 @@ mod system {
 }
 
 /// Nothing was opened when this fails.
-pub fn open<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<(), &'static str> {
+pub fn open<R: Runtime>(
+    app: &AppHandle<R>,
+    name: &str,
+    file: Option<PathBuf>,
+) -> Result<(), &'static str> {
     if !cfg!(target_os = "linux") {
-        return system::open(name);
+        return system::open(name, file.as_deref());
     }
     // GTK's own thread.
     let (tell, told) = std::sync::mpsc::channel();
     let name = name.to_owned();
     app.run_on_main_thread(move || {
-        let _ = tell.send(system::open(&name));
+        let _ = tell.send(system::open(&name, file.as_deref()));
     })
     .map_err(|_| NOT_OPENED)?;
     told.recv().map_err(|_| NOT_OPENED)?

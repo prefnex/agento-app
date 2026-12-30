@@ -144,6 +144,7 @@ pub enum Action {
     },
     OpenProgram {
         name: String,
+        file: Option<String>,
     },
 }
 
@@ -175,7 +176,7 @@ pub enum Done {
     Text(String),
     Picture(Seen),
     /// Carried out by the part that knows the programs of the system.
-    Open(String),
+    Open(String, Option<PathBuf>),
 }
 
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -409,7 +410,10 @@ impl Session {
                 let seen = pictures::look(&self.places, &self.scratch, &self.path(&path))?;
                 return Ok(Done::Picture(seen));
             }
-            Action::OpenProgram { name } => return Ok(Done::Open(name)),
+            Action::OpenProgram { name, file } => {
+                let file = file.map(|file| self.places.to_read(&self.path(&file)));
+                return Ok(Done::Open(name, file.transpose()?));
+            }
         };
         Ok(Done::Text(text))
     }

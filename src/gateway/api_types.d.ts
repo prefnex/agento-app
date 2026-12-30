@@ -3795,6 +3795,7 @@ export interface components {
             /** @constant */
             type: "open_program";
             name: string;
+            file?: string;
         };
         DeviceCommandResult: {
             /**

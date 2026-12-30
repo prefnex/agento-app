@@ -4,6 +4,7 @@
 //! `AGENTO_TRIAL=<folder> cargo test work::trial -- --ignored --nocapture`
 
 use super::*;
+use crate::screen_control::apps;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use std::{
@@ -60,7 +61,14 @@ fn carries_out_what_it_reads() {
                     "mimeType": "image/jpeg", "data": STANDARD.encode(seen.bytes),
                 }),
             ),
-            Ok(Done::Open(name)) => with(done, "text", json!(format!("Would open {name}"))),
+            Ok(Done::Open(name, file)) => match apps::system::open(&name, file.as_deref()) {
+                Ok(()) => with(
+                    done,
+                    "text",
+                    json!(format!("The system was told to open {name}.")),
+                ),
+                Err(reason) => json!({ "status": "failed", "reason": reason }),
+            },
             Err(Failure { reason, text }) => {
                 json!({ "status": "failed", "reason": reason, "text": text })
             }

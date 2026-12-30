@@ -1,7 +1,7 @@
 //! Screen control on this device (P026, T306): carries out one command of a session and
 //! answers with a picture. Only the app's own window can ask for it (DC-43).
 
-mod apps;
+pub mod apps;
 mod capture;
 pub mod guard;
 mod input;
@@ -481,7 +481,7 @@ fn do_work<R: Runtime>(
                 ..done
             }
         }
-        Ok(work::Done::Open(name)) => match apps::open(app, &name) {
+        Ok(work::Done::Open(name, file)) => match apps::open(app, &name, file) {
             Ok(()) => Outcome {
                 text: Some(format!("The system was told to open {name}.")),
                 ..done
@@ -542,7 +542,7 @@ fn use_screen<R: Runtime>(
         }
         Ok(Plan::Open(screen, name)) => {
             let before = capture::front_window();
-            if let Err(reason) = apps::open(app, &name) {
+            if let Err(reason) = apps::open(app, &name, None) {
                 return refuse(reason);
             }
             if let Err(reason) = wait_for_window(hands, before.as_deref()) {

@@ -4,16 +4,18 @@
 //! without a network.
 
 use super::{
+    guard::Kind,
     input::{Area, Input, Point},
     is_enabled,
     touch::Event,
     view::Screen,
     Control,
 };
+use crate::work;
 use serde::Deserialize;
 use std::{
     collections::HashSet,
-    sync::{Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError},
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -59,12 +61,11 @@ pub struct Island {
 }
 
 impl Sign {
-    fn has_drawn(&self) -> bool {
+    fn has_drawn(&self, label: &str) -> bool {
         self.drawn
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .len()
-            == 2
+            .contains(label)
     }
 }
 
@@ -116,9 +117,9 @@ fn build<R: Runtime>(app: &AppHandle<R>, label: &str, size: LogicalSize<f64>) ->
 
 /// Two windows can't be made and shown at once inside a command that blocks, so this waits
 /// for their pages on a thread of its own.
-fn wait_for_drawing(control: &Control) -> Result<(), String> {
+fn wait_for_drawing(control: &Control, windows: &[&str]) -> Result<(), String> {
     let start = Instant::now();
-    while !control.sign.has_drawn() {
+    while !windows.iter().all(|label| control.sign.has_drawn(label)) {
         if start.elapsed() > LONGEST_DRAWING {
             return Err("the sign was not drawn".to_owned());
         }
@@ -219,34 +220,76 @@ pub fn move_pointer<R: Runtime>(app: &AppHandle<R>, (x, y): Point) {
     let _ = window.set_position(place);
 }
 
+/// What the server says about a session.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Told {
+    session: String,
+    #[serde(default)]
+    kind: Kind,
+    /// Where a work session works. Without one it gets a new folder called `name`.
+    folder: Option<String>,
+    #[serde(default)]
+    name: String,
+    seconds: f64,
+    is_running: bool,
+}
+
 /// Shows the session, and lets its commands through from then on. Called again whenever the
 /// server says something new about it.
 #[tauri::command]
 pub async fn show_screen_control<R: Runtime>(
     app: AppHandle<R>,
     window: WebviewWindow<R>,
-    session: String,
-    seconds: f64,
-    is_running: bool,
+    told: Told,
 ) -> Result<(), String> {
-    if window.label() != MAIN || !is_enabled(&app) {
+    if window.label() != MAIN || !is_enabled(&app, told.kind) {
         return Err("not allowed".to_owned());
     }
     build(&app, BAR, BAR_SIZE).map_err(|error| error.to_string())?;
-    build(&app, POINTER, POINTER_SIZE).map_err(|error| error.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || show(&app, session, seconds, is_running))
-        .await
-        .map_err(|error| error.to_string())?
+    if told.kind == Kind::Screen {
+        build(&app, POINTER, POINTER_SIZE).map_err(|error| error.to_string())?;
+    }
+    tauri::async_runtime::spawn_blocking(move || match told.kind {
+        Kind::Screen => show(&app, told),
+        Kind::Work => show_work(&app, told),
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
-fn show<R: Runtime>(
-    app: &AppHandle<R>,
-    session: String,
-    seconds: f64,
-    is_running: bool,
-) -> Result<(), String> {
+/// A work session has the island alone: its commands never touch the mouse.
+fn show_work<R: Runtime>(app: &AppHandle<R>, told: Told) -> Result<(), String> {
     let control = app.state::<Control>();
-    wait_for_drawing(&control)?;
+    wait_for_drawing(&control, &[BAR])?;
+    let bar = app.get_webview_window(BAR).ok_or("no bar")?;
+    let left = Duration::try_from_secs_f64(told.seconds).unwrap_or_default();
+    if !control.guard().is_showing(&told.session) {
+        control.end_work();
+        let session = work::Session::new(app, &told.session, told.folder.as_deref(), &told.name);
+        *control.work() = Some(session.map(Arc::new));
+        bar.show().map_err(|error| error.to_string())?;
+        place_bar(&bar, true);
+        let teller = app.clone();
+        control
+            .hands
+            .begin_work(move |event| on_hands(&teller, event));
+    }
+    control.hands.server_says(told.is_running);
+    control.guard().show(Some((told.session, Kind::Work, left)));
+    Ok(())
+}
+
+fn show<R: Runtime>(app: &AppHandle<R>, told: Told) -> Result<(), String> {
+    let Told {
+        session,
+        seconds,
+        is_running,
+        ..
+    } = told;
+    let control = app.state::<Control>();
+    wait_for_drawing(&control, &[BAR, POINTER])?;
+    control.end_work();
     let bar = app.get_webview_window(BAR).ok_or("no bar")?;
     let pointer = app.get_webview_window(POINTER).ok_or("no pointer")?;
 
@@ -272,7 +315,7 @@ fn show<R: Runtime>(
         control.hands.begin(move |event| on_hands(&teller, event))?;
     }
     control.hands.server_says(is_running);
-    control.guard().show(Some((session, left)));
+    control.guard().show(Some((session, Kind::Screen, left)));
     Ok(())
 }
 
@@ -292,6 +335,7 @@ fn stop<R: Runtime>(app: &AppHandle<R>) {
     // First: a command that is running stops for this, and then lets go of the guard.
     control.hands.end();
     let _ = app.emit_to(MAIN, HAPPENED, Button::Stop.name());
+    control.end_work();
     control.guard().show(None);
 }
 
@@ -326,6 +370,7 @@ pub async fn end_screen_control<R: Runtime>(app: AppHandle<R>) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         let control = app.state::<Control>();
         control.hands.end();
+        control.end_work();
         control.guard().show(None);
     })
     .await;

@@ -73,8 +73,31 @@
       "type": "Typing",
       "press": "Pressing keys",
       "wait": "Waiting for it to load",
-      "open_app": "Opening a program"
+      "open_app": "Opening a program",
+      "look_around": "Getting to know the project",
+      "list_files": "Looking through folders",
+      "search_files": "Searching files",
+      "read_file": "Reading a file",
+      "write_file": "Writing a file",
+      "edit_file": "Editing a file",
+      "run": "Running a command",
+      "check_process": "Following what is running",
+      "stop_process": "Stopping a program",
+      "start_worker": "Giving work to another AI",
+      "read_skill": "Learning a skill",
+      "mcp_tools": "Connecting to a service",
+      "mcp_call": "Using a service",
+      "remember": "Keeping a note about the project",
+      "look_at_image": "Looking at a picture",
+      "open_program": "Opening a program"
     },
-    "you": "You"
+    "you": "You",
+    "work": {
+      "running": "{name} is working on your computer",
+      "runningHint": "You can use your computer meanwhile. Press {shortcut} to end it.",
+      "approvalHint": "It continues once you answer in the chat.",
+      "ended": "The work on your computer has ended",
+      "endedHint": "The summary is in the chat."
+    }
   }
 }

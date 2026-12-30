@@ -2,11 +2,18 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   AppWindow,
+  Bot,
   Brain,
   Clock,
   Eye,
+  FileSearch,
+  FileText,
+  FolderOpen,
   Hand,
+  Hourglass,
+  Image,
   Keyboard,
+  Lightbulb,
   type LucideIcon,
   MessageCircle,
   MousePointer2,
@@ -14,7 +21,10 @@ import {
   Move,
   MoveVertical,
   Pause,
+  PencilLine,
+  Plug,
   Square,
+  Terminal,
   ZoomIn,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -33,6 +43,15 @@ const SHORTCUT = "Ctrl + Alt + X";
 const SOON_SECONDS = 60;
 /** The window's room around the island, for its shadow. */
 const ROOM = 12;
+
+/** What reads differently when it works with files and leaves the mouse alone. */
+const WORK_TEXTS = new Set([
+  "running",
+  "runningHint",
+  "approvalHint",
+  "ended",
+  "endedHint",
+]);
 
 type Text = (key: string) => string;
 
@@ -73,18 +92,46 @@ const STATUS = {
 } as const satisfies Record<SignKind, string>;
 
 const ICONS: Record<SignActivity["type"], LucideIcon> = {
+  check_process: Hourglass,
   click: MousePointerClick,
   drag: Move,
+  edit_file: PencilLine,
+  list_files: FolderOpen,
+  look_around: FolderOpen,
+  look_at_image: Image,
+  mcp_call: Plug,
+  mcp_tools: Plug,
   move: MousePointer2,
   open_app: AppWindow,
+  open_program: AppWindow,
   press: Keyboard,
+  read_file: FileText,
+  read_skill: Lightbulb,
+  remember: Lightbulb,
+  run: Terminal,
   screenshot: Eye,
   scroll: MoveVertical,
+  search_files: FileSearch,
+  start_worker: Bot,
+  stop_process: Square,
   thinking: Brain,
   type: Keyboard,
   wait: Clock,
+  write_file: PencilLine,
   zoom: ZoomIn,
 };
+
+const LOOKING = new Set<SignActivity["type"]>([
+  "screenshot",
+  "zoom",
+  "look_around",
+  "list_files",
+  "search_files",
+  "read_file",
+  "read_skill",
+  "check_process",
+  "look_at_image",
+]);
 
 /** How the assistant's face takes what is going on: `sign.css` moves it. */
 function moodOf({ activity, kind }: SignState): string {
@@ -94,9 +141,7 @@ function moodOf({ activity, kind }: SignState): string {
   if (activity.type === "thinking" || activity.type === "wait") {
     return "thinking";
   }
-  return activity.type === "screenshot" || activity.type === "zoom"
-    ? "looking"
-    : "acting";
+  return LOOKING.has(activity.type) ? "looking" : "acting";
 }
 
 function useEdge(): string {
@@ -270,13 +315,19 @@ function More({ state, text }: { state: SignState; text: Text }) {
  * there is something to read or to decide, or under the user's mouse.
  */
 export function Bar({ state }: { state: SignState }) {
-  const { assistant, endsAt, isOffline, kind, locale, message } = state;
+  const { assistant, endsAt, isOffline, kind, locale, message, session } =
+    state;
   const [isUnderMouse, setIsUnderMouse] = useState(false);
   const edge = useEdge();
   const { content, size } = useIsland(edge);
   const name = assistant?.name ?? "Agento";
-  const text: Text = (key) =>
-    translate(locale, `app.sign.${key}`, { name, shortcut: SHORTCUT });
+  const text: Text = (key) => {
+    const own = session === "work" && WORK_TEXTS.has(key) ? "work." : "";
+    return translate(locale, `app.sign.${own}${key}`, {
+      name,
+      shortcut: SHORTCUT,
+    });
+  };
 
   const isOpen = kind !== "running" || isOffline || isUnderMouse;
   const width = isOpen || message ? "w-[440px]" : "w-max max-w-[440px]";

@@ -69,6 +69,8 @@ struct State {
     turn: Turn,
     /// Each session watches with a thread of its own, which ends with it.
     session: u64,
+    /// Not for a work session, which leaves the mouse to the user.
+    watches_hands: bool,
     is_armed: bool,
     last_act: Instant,
     moved: f64,
@@ -86,6 +88,7 @@ impl Default for Hands {
         Self(Mutex::new(State {
             turn: Turn::NoSession,
             session: 0,
+            watches_hands: true,
             is_armed: false,
             last_act: now,
             moved: 0.0,
@@ -103,8 +106,28 @@ impl Hands {
 
     /// A session starts, and with it the watch.
     pub fn begin(self: &Arc<Self>, tell: impl Fn(Event) + Send + 'static) -> Result<(), String> {
+        self.watch(true, tell)?;
+        self.hand_over(Turn::Assistant);
+        Ok(())
+    }
+
+    /// For a session that uses no mouse: only the shortcut counts, where the system lets
+    /// an app hear it. The button on the island works everywhere.
+    pub fn begin_work(self: &Arc<Self>, tell: impl Fn(Event) + Send + 'static) {
+        if let Err(error) = self.watch(false, tell) {
+            eprintln!("The shortcut does not work here: {error}");
+        }
+        self.hand_over(Turn::Assistant);
+    }
+
+    fn watch(
+        self: &Arc<Self>,
+        watches_hands: bool,
+        tell: impl Fn(Event) + Send + 'static,
+    ) -> Result<(), String> {
         let session = {
             let mut state = self.state();
+            state.watches_hands = watches_hands;
             state.session += 1;
             state.turn = Turn::NoSession;
             (state.ctrl, state.alt) = (false, false);
@@ -118,9 +141,7 @@ impl Hands {
                     tell(event);
                 }
             },
-        )?;
-        self.hand_over(Turn::Assistant);
-        Ok(())
+        )
     }
 
     fn hand_over(&self, turn: Turn) {
@@ -172,7 +193,10 @@ impl Hands {
             Act::Key(Key::X, true) if state.ctrl && state.alt => return Some(Event::Stop),
             _ => {}
         }
-        if matches!(act, Act::Key(_, false)) || state.turn != Turn::Assistant {
+        if !state.watches_hands
+            || matches!(act, Act::Key(_, false))
+            || state.turn != Turn::Assistant
+        {
             return None;
         }
         state.is_armed |= now.duration_since(state.last_act) >= STILL;
@@ -287,5 +311,12 @@ mod tests {
         hands.end();
         assert_eq!(key(Key::X, true), None);
         assert_eq!(hands.check(), Err(STOPPED));
+
+        // A work session leaves the hands alone, and keeps the shortcut.
+        hands.hand_over(Turn::Assistant);
+        hands.state().watches_hands = false;
+        assert_eq!(key(Key::Ctrl, true), None);
+        assert_eq!(hands.check(), Ok(()));
+        assert_eq!(key(Key::X, true), Some(Event::Stop));
     }
 }

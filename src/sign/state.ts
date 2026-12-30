@@ -37,6 +37,8 @@ export interface SignState {
   kind: SignKind;
   locale: Locale;
   message: SignMessage | null;
+  /** What it does here: uses the screen, or files and commands. */
+  session: Schema<"ScreenControlSession">["kind"];
 }
 
 export type SignButton = "chat" | "control" | "pause" | "resume" | "stop";

@@ -14,21 +14,31 @@ export type ScreenControlSupport = Schema<"ScreenControlSupport">;
 export const readScreenControlSupport = readSupport;
 export const openScreenControlPermissions = openPermissions;
 
-export async function saveScreenControl(
+async function save(
+  kind: "screen" | "work",
   enabled: boolean,
-  support: ScreenControlSupport
+  body: { support: ScreenControlSupport; [name: string]: unknown }
 ): Promise<void> {
   // Off here first, so it is off even when the server can't be told.
   if (!enabled) {
-    await setEnabledHere(false);
+    await setEnabledHere(false, kind);
   }
-  await request("PUT", "/settings/security/screen-control", {
-    body: { enabled, support },
-  });
+  await request("PUT", "/settings/security/screen-control", { body });
   if (enabled) {
-    await setEnabledHere(true);
+    await setEnabledHere(true, kind);
   }
 }
+
+export const saveScreenControl = (
+  enabled: boolean,
+  support: ScreenControlSupport
+) => save("screen", enabled, { enabled, support });
+
+/** Files and commands (P027). */
+export const saveComputerWork = (
+  workEnabled: boolean,
+  support: ScreenControlSupport
+) => save("work", workEnabled, { support, workEnabled });
 
 /** What the server was last told, and by whom. */
 let told = "";

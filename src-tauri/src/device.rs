@@ -45,6 +45,22 @@ pub struct Device {
 #[derive(Default)]
 pub struct ThisDevice(OnceLock<Device>);
 
+impl ThisDevice {
+    /// For the assistant that works on it. Empty until it was read.
+    pub fn in_words(&self) -> String {
+        let device = self
+            .0
+            .get()
+            .and_then(|each| serde_json::to_value(each).ok());
+        let parts = device.as_ref().and_then(|each| each.as_object());
+        parts
+            .into_iter()
+            .flatten()
+            .map(|(name, value)| format!("{name}: {}\n", value.to_string().trim_matches('"')))
+            .collect()
+    }
+}
+
 /// One short line, or nothing.
 fn line(text: impl AsRef<str>) -> Option<String> {
     let words: Vec<&str> = text

@@ -15,10 +15,13 @@ export async function openPermissions(): Promise<void> {
   await invoke("open_screen_control_permissions");
 }
 
-/** This device's own switch: without it the app refuses whatever the server sends. */
-export async function setEnabledHere(isEnabled: boolean): Promise<void> {
+/** This device's own switches: without one the app refuses whatever the server sends. */
+export async function setEnabledHere(
+  isEnabled: boolean,
+  kind: Schema<"ScreenControlSession">["kind"] = "screen"
+): Promise<void> {
   if (isTauri()) {
-    await invoke("set_screen_control_enabled", { isEnabled });
+    await invoke("set_screen_control_enabled", { isEnabled, kind });
   }
 }
 

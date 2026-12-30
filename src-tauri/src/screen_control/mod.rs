@@ -1,9 +1,9 @@
 //! Screen control on this device (P026, T306): carries out one command of a session and
 //! answers with a picture. Only the app's own window can ask for it (DC-43).
 
-mod apps;
+pub mod apps;
 mod capture;
-mod guard;
+pub mod guard;
 mod input;
 mod motion;
 pub mod sign;
@@ -13,9 +13,10 @@ mod view;
 #[cfg(target_os = "linux")]
 mod x11_text;
 
-use crate::tray;
+use crate::{tray, work};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use guard::Guard;
+pub use capture::encode;
+use guard::{Guard, Kind};
 use image::RgbImage;
 use input::{Area, Input, MouseButton, Reins, Way};
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use touch::Hands;
+pub use view::fit;
 use view::{Screen, View};
 
 /// What a click opened is drawn by then, most of the time.
@@ -41,16 +43,33 @@ const CHECK_OPENING: Duration = Duration::from_millis(100);
 const LONGEST_WAIT: f64 = 10.0;
 const LONGEST_TEXT: usize = 2000;
 
+type Work = Result<Arc<work::Session>, &'static str>;
+
 #[derive(Default)]
 pub struct Control {
     guard: Mutex<Guard>,
     hands: Arc<Hands>,
     sign: Sign,
+    /// The session that works with files and commands, if that is what is shown.
+    /// Or why it could not be started here.
+    work: Mutex<Option<Work>>,
 }
 
 impl Control {
     fn guard(&self) -> MutexGuard<'_, Guard> {
         self.guard.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn work(&self) -> MutexGuard<'_, Option<Work>> {
+        self.work.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Ends every program a work session started. Does nothing for the screen.
+    pub fn end_work(&self) {
+        let session = self.work().take();
+        if let Some(Ok(session)) = session {
+            session.end();
+        }
     }
 }
 
@@ -59,8 +78,15 @@ impl Control {
 pub struct Command {
     id: String,
     session_id: String,
-    action: Action,
+    action: AnyAction,
     view: Option<View>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AnyAction {
+    Screen(Action),
+    Work(work::Action),
 }
 
 #[derive(Deserialize)]
@@ -131,6 +157,13 @@ pub struct Outcome {
     status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<&'static str>,
+    /// What a step of work found or did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sandboxed: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -144,6 +177,9 @@ impl Outcome {
         Self {
             status,
             reason: Some(reason),
+            text: None,
+            folder: None,
+            sandboxed: None,
             window: None,
             screens: None,
             image: None,
@@ -387,12 +423,95 @@ fn wait_for_window(hands: &Hands, before: Option<&str>) -> Result<(), &'static s
 }
 
 fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
+    let Command {
+        id,
+        session_id,
+        action,
+        view,
+    } = command;
+    match action {
+        AnyAction::Screen(action) => use_screen(app, (&session_id, &id), action, view),
+        AnyAction::Work(action) => do_work(app, (&session_id, &id), action),
+    }
+}
+
+/// A step of a work session (P027). The guard is let go before it starts, so ending the
+/// session never waits for a program.
+fn do_work<R: Runtime>(
+    app: &AppHandle<R>,
+    (session, command): (&str, &str),
+    action: work::Action,
+) -> Outcome {
+    let refuse = |reason| Outcome::without_picture("refused", reason);
+    let control = app.state::<Control>();
+    let hands = &control.hands;
+    let is_enabled = is_enabled(app, Kind::Work);
+    let admitted = control
+        .guard()
+        .admit(is_enabled, Kind::Work, session, command)
+        .and_then(|()| hands.check());
+    if let Err(reason) = admitted {
+        return refuse(reason);
+    }
+    let session = match control.work().clone() {
+        Some(Ok(work)) if work.id == session => work,
+        Some(Err(reason)) => return refuse(reason),
+        _ => return refuse("no_visible_session"),
+    };
+    let done = Outcome {
+        status: "done",
+        reason: None,
+        folder: Some(session.places.folder.to_string_lossy().into_owned()),
+        sandboxed: Some(work::is_contained()),
+        ..Outcome::without_picture("done", "")
+    };
+    match session.carry_out(app, action, || hands.check().is_ok()) {
+        Ok(work::Done::Text(text)) => Outcome {
+            text: Some(text),
+            ..done
+        },
+        Ok(work::Done::Picture(seen)) => {
+            let view = View {
+                screen: 1,
+                width: seen.width,
+                height: seen.height,
+            };
+            Outcome {
+                image: Some(picture(view, &seen.bytes)),
+                ..done
+            }
+        }
+        Ok(work::Done::Open(name, file)) => match apps::open(app, &name, file) {
+            Ok(()) => Outcome {
+                text: Some(format!("The system was told to open {name}.")),
+                ..done
+            },
+            Err(reason) => refuse(reason),
+        },
+        Err(work::Failure { reason, text }) => Outcome {
+            text,
+            ..Outcome::without_picture("failed", reason)
+        },
+    }
+}
+
+fn use_screen<R: Runtime>(
+    app: &AppHandle<R>,
+    (session, command): (&str, &str),
+    action: Action,
+    view: Option<View>,
+) -> Outcome {
     let refuse = |reason| Outcome::without_picture("refused", reason);
     // Held to the end: one command at a time.
     let control = app.state::<Control>();
     let hands = &control.hands;
     let mut guard = control.guard();
-    if let Err(reason) = guard.admit(is_enabled(app), &command.session_id, &command.id) {
+    if let Err(reason) = guard.admit(
+        is_enabled(app, Kind::Screen),
+        Kind::Screen,
+        session,
+        command,
+    ) {
         return refuse(reason);
     }
     // While it is paused nothing runs, not even a picture (DC-32).
@@ -403,12 +522,7 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
     // The user asks from Agento's own window, so it is what covers the screen at first, and
     // again after an approval in it.
     let was_in_the_way = tray::step_aside(app);
-    if was_in_the_way
-        && !matches!(
-            command.action,
-            Action::Screenshot { .. } | Action::OpenApp { .. }
-        )
-    {
+    if was_in_the_way && !matches!(action, Action::Screenshot { .. } | Action::OpenApp { .. }) {
         return refuse("screen_changed");
     }
 
@@ -416,7 +530,7 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
         Ok(screens) => screens,
         Err(reason) => return refuse(reason),
     };
-    let taken = match plan(command.action, command.view, &screens) {
+    let taken = match plan(action, view, &screens) {
         Err(reason) => return refuse(reason),
         Ok(Plan::Look(screen)) => whole(app, &screen),
         Ok(Plan::Zoom(screen, area)) => zoomed(app, &screen, area),
@@ -428,7 +542,7 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
         }
         Ok(Plan::Open(screen, name)) => {
             let before = capture::front_window();
-            if let Err(reason) = apps::open(app, &name) {
+            if let Err(reason) = apps::open(app, &name, None) {
                 return refuse(reason);
             }
             if let Err(reason) = wait_for_window(hands, before.as_deref()) {
@@ -463,6 +577,7 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
             window: capture::front_window(),
             screens: Some(screens.len()),
             image: Some(image),
+            ..Outcome::without_picture("done", "")
         },
         Err(reason) => Outcome::without_picture("failed", reason),
     }
@@ -482,27 +597,32 @@ pub async fn perform_device_command<R: Runtime>(
         .unwrap_or_else(|_| Outcome::without_picture("failed", "app_error"))
 }
 
-/// The switch of this device, kept here too, so the server can't turn it on (DC-33).
-fn switch_file<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+/// The switches of this device, kept here too, so the server can't turn one on (DC-33).
+fn switch_file<R: Runtime>(app: &AppHandle<R>, kind: Kind) -> Option<PathBuf> {
     let folder = app.path().app_local_data_dir().ok()?;
-    Some(folder.join("screen_control_enabled"))
+    Some(folder.join(match kind {
+        Kind::Screen => "screen_control_enabled",
+        Kind::Work => "computer_work_enabled",
+    }))
 }
 
-fn is_enabled<R: Runtime>(app: &AppHandle<R>) -> bool {
-    switch_file(app).is_some_and(|file| file.exists())
+fn is_enabled<R: Runtime>(app: &AppHandle<R>, kind: Kind) -> bool {
+    switch_file(app, kind).is_some_and(|file| file.exists())
 }
 
 #[tauri::command]
-pub fn is_screen_control_enabled<R: Runtime>(app: AppHandle<R>) -> bool {
-    is_enabled(&app)
+pub fn is_screen_control_enabled<R: Runtime>(app: AppHandle<R>, kind: Option<Kind>) -> bool {
+    is_enabled(&app, kind.unwrap_or_default())
 }
 
 #[tauri::command]
 pub fn set_screen_control_enabled<R: Runtime>(
     app: AppHandle<R>,
+    kind: Option<Kind>,
     is_enabled: bool,
 ) -> Result<(), String> {
-    let file = switch_file(&app).ok_or("no folder for the app's data")?;
+    let kind = kind.unwrap_or_default();
+    let file = switch_file(&app, kind).ok_or("no folder for the app's data")?;
     let done = if is_enabled {
         fs::create_dir_all(file.parent().unwrap_or(&file)).and_then(|()| fs::write(&file, ""))
     } else if file.exists() {
@@ -510,6 +630,9 @@ pub fn set_screen_control_enabled<R: Runtime>(
     } else {
         Ok(())
     };
+    if !is_enabled && kind == Kind::Work {
+        app.state::<Control>().end_work();
+    }
     done.map_err(|error| error.to_string())
 }
 
@@ -536,8 +659,29 @@ mod tests {
         ))
     }
 
-    fn planned(action: &str) -> Result<Plan, &'static str> {
+    fn on_screen(action: &str) -> (Action, Option<View>) {
         let Command { action, view, .. } = command(action);
+        match action {
+            AnyAction::Screen(action) => (action, view),
+            AnyAction::Work(_) => panic!("not for the screen"),
+        }
+    }
+
+    #[test]
+    fn a_step_of_work_is_read_as_one() {
+        let is_work = |action| matches!(command(action).action, AnyAction::Work(_));
+        assert!(is_work(r#"{"type":"look_around"}"#));
+        assert!(is_work(
+            r#"{"type":"run","command":"ls","wait":20,"outside":false}"#
+        ));
+        assert!(is_work(
+            r#"{"type":"mcp_call","server":"a","tool":"b","args":{"c":1}}"#
+        ));
+        assert!(!is_work(r#"{"type":"open_app","name":"Files"}"#));
+    }
+
+    fn planned(action: &str) -> Result<Plan, &'static str> {
+        let (action, view) = on_screen(action);
         plan(action, view, &[SCREEN])
     }
 
@@ -576,7 +720,7 @@ mod tests {
             refused(r#"{"type":"press","keys":["hyper"]}"#),
             Some("unknown_key")
         );
-        let Command { action, view, .. } = command(r#"{"type":"move","x":1,"y":1}"#);
+        let (action, view) = on_screen(r#"{"type":"move","x":1,"y":1}"#);
         let smaller = Screen {
             width: 800,
             height: 600,

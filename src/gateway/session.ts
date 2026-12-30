@@ -39,6 +39,7 @@ class Session {
     this.challenge = null;
     // The next sign-in is a new device to the server, and may be another person.
     await setEnabledHere(false).catch(() => undefined);
+    await setEnabledHere(false, "work").catch(() => undefined);
     await tokenStore.remove(this.instance);
   }
 

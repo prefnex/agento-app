@@ -114,6 +114,18 @@ function endOf({ startedAt, expiresAt }: Session): number {
   return Date.now() + (left > 0 && left < whole ? left : whole);
 }
 
+/** A new folder of a work session: `2026-12-30 14-05`, in the user's own time. */
+function folderName(startedAt: string): string {
+  const date = new Date(startedAt);
+  const two = (part: number) => String(part).padStart(2, "0");
+  const day = [
+    date.getFullYear(),
+    two(date.getMonth() + 1),
+    two(date.getDate()),
+  ].join("-");
+  return `${day} ${two(date.getHours())}-${two(date.getMinutes())}`;
+}
+
 async function display(session: Session): Promise<void> {
   clearTimeout(closing);
   if (current !== session.id) {
@@ -132,11 +144,17 @@ async function display(session: Session): Promise<void> {
     kind: kindOf(session.status),
     locale: account.locale,
     message: shown?.message ?? null,
+    session: session.kind,
   };
   await invoke("show_screen_control", {
-    isRunning: session.status === "running",
-    seconds: Math.max(0, (endsAt - Date.now()) / 1000),
-    session: session.id,
+    told: {
+      folder: session.folder,
+      isRunning: session.status === "running",
+      kind: session.kind,
+      name: folderName(session.startedAt),
+      seconds: Math.max(0, (endsAt - Date.now()) / 1000),
+      session: session.id,
+    },
   });
   current = session.id;
   show({});
@@ -158,11 +176,9 @@ export function followSession(): Promise<void> {
   return inOrder(read).catch(() => undefined);
 }
 
-/** The first command can be here before the news of its session. */
+/** The first command can be here before the news of its session, or of an approval. */
 export async function sessionIsShown(): Promise<void> {
-  if (!current) {
-    await followSession();
-  }
+  await (current ? last : followSession());
 }
 
 /** Until the server knows, or has ended it by itself. */

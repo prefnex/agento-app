@@ -2461,8 +2461,9 @@ export interface paths {
         get?: never;
         /**
          * Turn screen control on or off for this device
-         * @description Always the device of the token. Without `enabled`, only what the system allows is
-         *     saved: send it when the app starts and when it changes.
+         * @description Always the device of the token. `workEnabled` is the switch for files and commands.
+         *     Without `enabled` and `workEnabled`, only what the system allows is saved: send it when
+         *     the app starts and when it changes.
          *
          *     Errors: `SCREEN_CONTROL_UNSUPPORTED` and `E_VALIDATION_ERROR`.
          */
@@ -2963,7 +2964,7 @@ export interface components {
         /**
          * @description A live view of the item the message is about. `type` is one of `approval`,
          *     `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`,
-         *     `screen_control_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
+         *     `screen_control_offer`, `computer_work_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
          *     when the item is gone.
          */
         Card: {
@@ -3615,6 +3616,13 @@ export interface components {
         ScreenControlSession: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description `screen` uses the screen, the mouse and the keyboard. `work` uses files and commands.
+             * @enum {unknown}
+             */
+            kind: "screen" | "work";
+            /** @description Where a `work` session works. `null` asks the app to make a new folder. */
+            folder: string | null;
             /** @enum {unknown} */
             status: "running" | "paused" | "waiting_approval";
             goal: string;
@@ -3636,7 +3644,7 @@ export interface components {
             sessionId: string;
             /** Format: date-time */
             expiresAt: string;
-            action: components["schemas"]["DeviceAction"];
+            action: components["schemas"]["DeviceAction"] | components["schemas"]["WorkAction"];
             view: components["schemas"]["ScreenView"] | null;
             /** @description What the assistant sees and why it does this, for the user who watches. */
             note?: string;
@@ -3698,6 +3706,97 @@ export interface components {
             type: "open_app";
             name: string;
         };
+        /** @description What the app does in a `work` session. A path is in the session's folder unless it is absolute. */
+        WorkAction: {
+            /** @constant */
+            type: "look_around";
+        } | {
+            /** @constant */
+            type: "list_files";
+            path: string;
+            depth: number;
+        } | {
+            /** @constant */
+            type: "search_files";
+            path: string;
+            query: string;
+            inNames: boolean;
+        } | {
+            /** @constant */
+            type: "read_file";
+            path: string;
+            from: number;
+            lines: number;
+        } | {
+            /** @constant */
+            type: "write_file";
+            path: string;
+            content: string;
+        } | {
+            /** @constant */
+            type: "edit_file";
+            path: string;
+            find: string;
+            replace: string;
+            all: boolean;
+        } | {
+            /** @constant */
+            type: "run";
+            command: string;
+            folder?: string;
+            wait: number;
+            /** @description Without the sandbox. The user approved this command. */
+            outside: boolean;
+        } | {
+            /** @constant */
+            type: "check_process";
+            process: string;
+            wait: number;
+        } | {
+            /** @constant */
+            type: "stop_process";
+            process: string;
+        } | {
+            /** @constant */
+            type: "start_worker";
+            worker: string;
+            task: string;
+            folder?: string;
+            conversation?: string;
+            model?: string;
+        } | {
+            /** @constant */
+            type: "read_skill";
+            name: string;
+        } | {
+            /** @constant */
+            type: "mcp_tools";
+            server: string;
+            isApproved?: boolean;
+        } | {
+            /** @constant */
+            type: "mcp_call";
+            server: string;
+            tool: string;
+            args: {
+                [key: string]: unknown;
+            };
+            isApproved?: boolean;
+        } | {
+            /** @constant */
+            type: "remember";
+            note: string;
+            insteadOf?: number;
+        } | {
+            /** @constant */
+            type: "look_at_image";
+            path: string;
+        } | {
+            /** @constant */
+            type: "open_program";
+            name: string;
+            file?: string;
+        };
         DeviceCommandResult: {
             /**
              * @description `refused`: nothing was done. `failed`: it was tried, and a part may have happened.
@@ -3711,6 +3810,12 @@ export interface components {
             reason?: string;
             /** @description The program in front, as the system names it. */
             window?: string;
+            /** @description What a `work` action found or did. */
+            text?: string;
+            /** @description The folder of the session. */
+            folder?: string;
+            /** @description Whether commands can write only in that folder. */
+            sandboxed?: boolean;
             /** @description How many screens the device has. */
             screens?: number;
             /** @description The screen after the command, or the area a `zoom` asked for. */
@@ -3769,6 +3874,7 @@ export interface components {
                 lastUsedAt: string;
                 isCurrent: boolean;
                 screenControlEnabled: boolean;
+                workEnabled: boolean;
                 /** @description What the app on it last reported. Null when it never did. */
                 screenControlSupport: components["schemas"]["ScreenControlSupport"] | null;
             }[];
@@ -7276,6 +7382,7 @@ export interface operations {
             content: {
                 "application/json": {
                     enabled?: boolean;
+                    workEnabled?: boolean;
                     support: components["schemas"]["ScreenControlSupport"];
                     system?: components["schemas"]["DeviceSystem"];
                 };

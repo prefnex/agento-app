@@ -7,10 +7,11 @@ mod screen_control;
 mod store;
 mod token;
 mod tray;
+mod work;
 
 use tauri::{
     plugin::{Builder as PluginBuilder, TauriPlugin},
-    RunEvent, Runtime, Url,
+    Manager, RunEvent, Runtime, Url,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -113,6 +114,10 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {
+            // Nothing a session started outlives the app.
+            if let RunEvent::Exit = event {
+                app.state::<screen_control::Control>().end_work();
+            }
             // A click on the icon in the Dock, with the window closed.
             #[cfg(target_os = "macos")]
             if let RunEvent::Reopen { .. } = event {

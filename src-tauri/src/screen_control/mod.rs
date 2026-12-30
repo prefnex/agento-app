@@ -24,16 +24,20 @@ use std::{
     fs,
     path::PathBuf,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use touch::Hands;
 use view::{Screen, View};
 
 /// What a click opened is drawn by then, most of the time.
-const BEFORE_PICTURE: Duration = Duration::from_millis(600);
-/// A program's first window takes longer.
-const OPENING: Duration = Duration::from_secs(3);
+const BEFORE_PICTURE: Duration = Duration::from_millis(350);
+/// A program's first window takes longer, and then a moment to draw what is in it.
+/// macOS doesn't say which window is in front, so there it is just this long.
+const LONGEST_OPENING: Duration =
+    Duration::from_secs(if cfg!(target_os = "macos") { 2 } else { 5 });
+const AFTER_OPENING: Duration = Duration::from_millis(1200);
+const CHECK_OPENING: Duration = Duration::from_millis(100);
 const LONGEST_WAIT: f64 = 10.0;
 const LONGEST_TEXT: usize = 2000;
 
@@ -128,6 +132,8 @@ pub struct Outcome {
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    window: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     screens: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     image: Option<Picture>,
@@ -138,6 +144,7 @@ impl Outcome {
         Self {
             status,
             reason: Some(reason),
+            window: None,
             screens: None,
             image: None,
         }
@@ -246,7 +253,16 @@ impl OwnWindows {
             has_keyboard: windows
                 .iter()
                 .any(|window| window.is_focused().unwrap_or(true)),
-            areas: windows.iter().filter_map(Self::area).collect(),
+            areas: windows
+                .iter()
+                .filter_map(|window| {
+                    if window.label() == sign::BAR {
+                        sign::island_area(app)
+                    } else {
+                        Self::area(window)
+                    }
+                })
+                .collect(),
         }
     }
 
@@ -281,6 +297,10 @@ impl OwnWindows {
 
 /// The screen without what this app adds to it.
 fn photograph<R: Runtime>(app: &AppHandle<R>, screen: &Screen) -> Result<RgbImage, &'static str> {
+    #[cfg(target_os = "linux")]
+    if let Ok(picture) = capture::capture_without(screen, &sign::windows(app)) {
+        return Ok(picture);
+    }
     let _hidden = sign::hide_from_picture(app);
     capture::capture(screen)
 }
@@ -353,6 +373,19 @@ fn use_input<R: Runtime>(
     }
 }
 
+/// Until another window is in front. The one asked for can be there already.
+fn wait_for_window(hands: &Hands, before: Option<&str>) -> Result<(), &'static str> {
+    let start = Instant::now();
+    while start.elapsed() < LONGEST_OPENING {
+        hands.wait(CHECK_OPENING)?;
+        let now = capture::front_window();
+        if now.is_some() && now.as_deref() != before {
+            break;
+        }
+    }
+    hands.wait(AFTER_OPENING)
+}
+
 fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
     let refuse = |reason| Outcome::without_picture("refused", reason);
     // Held to the end: one command at a time.
@@ -394,10 +427,11 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
             whole(app, &screen)
         }
         Ok(Plan::Open(screen, name)) => {
+            let before = capture::front_window();
             if let Err(reason) = apps::open(app, &name) {
                 return refuse(reason);
             }
-            if let Err(reason) = hands.wait(OPENING) {
+            if let Err(reason) = wait_for_window(hands, before.as_deref()) {
                 return Outcome::without_picture("failed", reason);
             }
             whole(app, &screen)
@@ -426,6 +460,7 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
         Ok(image) => Outcome {
             status: "done",
             reason: None,
+            window: capture::front_window(),
             screens: Some(screens.len()),
             image: Some(image),
         },

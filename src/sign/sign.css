@@ -7,8 +7,59 @@ body {
   background: transparent;
 }
 
-.sign-bar {
-  animation: sign-in 220ms var(--ease-out);
+/* It hangs from the edge of the screen, and grows and shrinks like a drop. */
+.sign-island {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  overflow: hidden;
+  background: #0b0b0d;
+  border-radius: 26px;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 4px 12px rgb(0 0 0 / 0.35);
+  transform: translateX(-50%);
+  transition:
+    width 380ms cubic-bezier(0.3, 1.25, 0.5, 1),
+    height 380ms cubic-bezier(0.3, 1.25, 0.5, 1);
+  animation: sign-in 320ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.sign-island[data-edge="bottom"] {
+  top: auto;
+  bottom: 12px;
+}
+
+.sign-note {
+  animation: sign-note 220ms var(--ease-out);
+}
+
+.sign-reaction {
+  animation: sign-pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.sign-thinking {
+  animation: sign-thinking 1.6s ease-in-out infinite;
+}
+
+.sign-face[data-mood="thinking"] {
+  animation: sign-tilt 2.4s ease-in-out infinite;
+}
+
+.sign-face[data-mood="looking"] {
+  animation: sign-look 1.2s ease-in-out infinite;
+}
+
+.sign-face[data-mood="acting"] {
+  animation: sign-act 420ms ease-out;
+}
+
+.sign-face[data-mood="touched"] {
+  animation: sign-shake 500ms ease-in-out;
+}
+
+.sign-face[data-mood="ended"] {
+  animation: sign-jump 700ms ease-out;
 }
 
 /* The tip is 10px from both edges: `TIP` in `sign.rs`. */
@@ -26,7 +77,71 @@ body {
 @keyframes sign-in {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateX(-50%) scale(0.6);
+  }
+}
+
+@keyframes sign-note {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes sign-pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes sign-thinking {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes sign-tilt {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes sign-look {
+  0%,
+  100% {
+    transform: translateX(-1.5px);
+  }
+  50% {
+    transform: translateX(1.5px);
+  }
+}
+
+@keyframes sign-act {
+  40% {
+    transform: scale(0.88);
+  }
+}
+
+@keyframes sign-shake {
+  25%,
+  75% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes sign-jump {
+  35% {
+    transform: translateY(-5px);
+  }
+  65% {
+    transform: translateY(1px);
   }
 }
 
@@ -47,8 +162,13 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sign-bar,
+  .sign-island,
+  .sign-note,
+  .sign-reaction,
+  .sign-thinking,
+  .sign-face[data-mood],
   .sign-pointer[data-blocked="true"] {
+    transition: none;
     animation: none;
   }
 }

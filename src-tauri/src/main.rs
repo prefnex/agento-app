@@ -89,6 +89,7 @@ fn main() {
             screen_control::sign::close_sign,
             screen_control::sign::give_mouse_back,
             screen_control::sign::press_sign,
+            screen_control::sign::sign_covers,
             screen_control::sign::sign_is_drawn,
             tray::set_tray_texts,
             tray::open_from_tray,

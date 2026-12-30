@@ -3,7 +3,7 @@ import { request } from "@/gateway/api";
 import type { Schema } from "@/gateway/contract";
 import { type LiveEvent, liveStream } from "@/live/stream";
 import { perform } from "@/platform/screen_control";
-import { sessionIsShown } from "./session";
+import { sessionIsShown, showActivity } from "./session";
 
 let last: Promise<void> = Promise.resolve();
 
@@ -20,7 +20,9 @@ async function carryOut(id: string): Promise<void> {
       "POST",
       `/screen-control/commands/${id}/take`
     );
+    showActivity({ note: command.note, type: command.action.type });
     const result = await perform(command);
+    showActivity({ type: "thinking" });
     await request("POST", `/screen-control/commands/${id}/result`, {
       body: result,
     });

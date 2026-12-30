@@ -4,7 +4,7 @@
 //! without a network.
 
 use super::{
-    input::{Input, Point},
+    input::{Area, Input, Point},
     is_enabled,
     touch::Event,
     view::Screen,
@@ -28,7 +28,10 @@ const MAIN: &str = "main";
 /// Tells the main window what happened here: `touched`, or a button.
 const HAPPENED: &str = "sign:happened";
 
-const BAR_SIZE: LogicalSize<f64> = LogicalSize::new(740.0, 104.0);
+/// The room the island grows in. Only the island itself takes clicks: `sign_covers`.
+const BAR_SIZE: LogicalSize<f64> = LogicalSize::new(500.0, 210.0);
+/// Tells the page which edge of the screen the island hangs from.
+const EDGE: &str = "sign:edge";
 const POINTER_SIZE: LogicalSize<f64> = LogicalSize::new(260.0, 84.0);
 /// Where the tip of the drawn pointer is in its window, the same as in `sign.css`. Not in
 /// the corner: on Linux the one pixel there takes clicks, even of a window that lets them
@@ -42,6 +45,17 @@ const CHECK: Duration = Duration::from_millis(20);
 pub struct Sign {
     /// The windows whose page is ready to be seen.
     drawn: Mutex<HashSet<String>>,
+    /// Where the island is in its window.
+    island: Mutex<Option<Island>>,
+}
+
+/// In the page's units.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Island {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
 }
 
 impl Sign {
@@ -127,6 +141,67 @@ fn place_bar<R: Runtime>(window: &WebviewWindow<R>, at_top: bool) {
         f64::from(area.size.height) - size.height
     };
     let _ = window.set_position(PhysicalPosition::new(left, top + down));
+    let _ = window.emit_to(BAR, EDGE, if at_top { "top" } else { "bottom" });
+}
+
+/// The island changed its size. What is around it in its window belongs to the programs
+/// below.
+#[tauri::command]
+pub fn sign_covers<R: Runtime>(app: AppHandle<R>, window: WebviewWindow<R>, island: Island) {
+    if window.label() != BAR {
+        return;
+    }
+    *app.state::<Control>()
+        .sign
+        .island
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = Some(island);
+    #[cfg(target_os = "linux")]
+    {
+        let shown = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            use gtk::{cairo, prelude::WidgetExt};
+            if let Ok(window) = shown.gtk_window() {
+                let area = cairo::RectangleInt::new(
+                    island.x.floor() as i32,
+                    island.y.floor() as i32,
+                    island.width.ceil() as i32,
+                    island.height.ceil() as i32,
+                );
+                window.input_shape_combine_region(Some(&cairo::Region::create_rectangle(&area)));
+            }
+        });
+    }
+}
+
+/// The island on the screen, in the mouse's units.
+pub fn island_area<R: Runtime>(app: &AppHandle<R>) -> Option<Area> {
+    let window = app.get_webview_window(BAR)?;
+    let whole = super::OwnWindows::area(&window)?;
+    let island = *app
+        .state::<Control>()
+        .sign
+        .island
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let Some(island) = island else {
+        return Some(whole);
+    };
+    let scale = if cfg!(target_os = "macos") {
+        1.0
+    } else {
+        window.scale_factor().ok()?
+    };
+    let (left, top) = (
+        whole.0 + (island.x * scale) as i32,
+        whole.1 + (island.y * scale) as i32,
+    );
+    Some((
+        left,
+        top,
+        left + (island.width * scale) as i32,
+        top + (island.height * scale) as i32,
+    ))
 }
 
 /// Puts the assistant's pointer where its mouse is. `point` is in the mouse's units.
@@ -259,6 +334,11 @@ pub async fn end_screen_control<R: Runtime>(app: AppHandle<R>) {
 #[tauri::command]
 pub async fn close_sign<R: Runtime>(app: AppHandle<R>) {
     let control = app.state::<Control>();
+    *control
+        .sign
+        .island
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = None;
     for label in [BAR, POINTER] {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.destroy();
@@ -290,7 +370,7 @@ pub fn make_way<R: Runtime>(app: &AppHandle<R>, input: &Input, screen: &Screen) 
     let Some(bar) = app.get_webview_window(BAR) else {
         return;
     };
-    let covers = || super::OwnWindows::area(&bar).is_some_and(|area| input.touches(area));
+    let covers = || island_area(app).is_some_and(|area| input.touches(area));
     if !covers() {
         return;
     }
@@ -305,20 +385,26 @@ pub fn make_way<R: Runtime>(app: &AppHandle<R>, input: &Input, screen: &Screen) 
 #[cfg(not(target_os = "linux"))]
 pub fn hide_from_picture<R: Runtime>(_: &AppHandle<R>) {}
 
-/// X11 has no windows that pictures leave out. These turn clear for the moment it takes.
+/// The windows of the sign, as X11 knows them.
 #[cfg(target_os = "linux")]
-pub fn hide_from_picture<R: Runtime>(app: &AppHandle<R>) -> Option<x11::Hidden> {
+pub fn windows<R: Runtime>(app: &AppHandle<R>) -> Vec<u32> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    let ids: Vec<u32> = [BAR, POINTER]
+    [BAR, POINTER]
         .into_iter()
         .filter_map(|label| app.get_webview_window(label))
         .filter_map(|window| match window.window_handle().ok()?.as_raw() {
             RawWindowHandle::Xlib(handle) => u32::try_from(handle.window).ok(),
             _ => None,
         })
-        .collect();
-    x11::Hidden::new(ids)
+        .collect()
+}
+
+/// For a desktop that doesn't composite: these turn clear for the moment a picture takes,
+/// which can be seen.
+#[cfg(target_os = "linux")]
+pub fn hide_from_picture<R: Runtime>(app: &AppHandle<R>) -> Option<x11::Hidden> {
+    x11::Hidden::new(windows(app))
 }
 
 #[cfg(target_os = "linux")]

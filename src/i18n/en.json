@@ -39,5 +39,28 @@
     "quit": "Quit Agento",
     "approvals": "Waiting for your approval",
     "signIn": "Open the app to sign in"
+  },
+  "sign": {
+    "running": "{name} is controlling your device",
+    "runningHint": "Move the mouse to pause, or press {shortcut} to end it.",
+    "touched": "Please leave the mouse and keyboard to me for a moment",
+    "touchedHint": "I'm using them to finish your request, and can't go on while you use them. Do you want control? I can leave it to you.",
+    "yours": "You have the device now",
+    "yoursHint": "{name} is paused. Press Continue when you want it to go on.",
+    "step": "{name} is waiting for you",
+    "stepHint": "The chat has a step only you can do. Press Continue when it's done.",
+    "approval": "{name} is waiting for your approval",
+    "approvalHint": "Control is paused until you answer in the chat.",
+    "ended": "Control of your device has ended",
+    "endedHint": "You have the device now. The summary is in the chat.",
+    "offline": "Couldn't reach the server. Check your internet connection, then press Continue.",
+    "timeLeft": "Time left",
+    "pause": "Pause",
+    "resume": "Continue",
+    "letContinue": "You go on",
+    "control": "I want control",
+    "stop": "End",
+    "openChat": "Open chat",
+    "blocked": "I can't move the mouse right now"
   }
 }

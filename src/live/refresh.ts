@@ -4,6 +4,7 @@ import { translate } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 import { expireShared } from "@/gateway/shared";
 import { reportScreenControlSupport } from "@/overrides/screen_control";
+import { followSession } from "@/screen_control/session";
 import { notifyOfReplies } from "./notifications";
 import { liveStream } from "./stream";
 
@@ -62,6 +63,7 @@ function onStatus(isConnected: boolean): void {
     offlineTimer = undefined;
     toast.dismiss("live");
     reportScreenControlSupport();
+    followSession();
     return;
   }
   // Counted from the first failure, not from the last try.

@@ -4,13 +4,13 @@ use enigo::{
     Axis, Button, Coordinate, Direction, Enigo, InputResult, Key, Keyboard, Mouse, Settings,
 };
 use serde::Deserialize;
-use std::{thread::sleep, time::Duration};
+use std::time::{Duration, Instant};
 
-/// Programs take a drag for a click when the mouse jumps.
-const DRAG_STEPS: i32 = 12;
-const DRAG_PAUSE: Duration = Duration::from_millis(12);
+use super::{motion, touch::Hands};
+
 /// A window that appears under the mouse needs a moment before the click.
-const BEFORE_CLICK: Duration = Duration::from_millis(40);
+const BEFORE_CLICK: Duration = Duration::from_millis(60);
+const BETWEEN_SCROLLS: Duration = Duration::from_millis(30);
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -29,7 +29,9 @@ pub enum Way {
     Right,
 }
 
-type Point = (i32, i32);
+pub type Point = (i32, i32);
+/// Left, top, right and bottom.
+pub type Area = (i32, i32, i32, i32);
 
 /// One thing to do, with points of the desktop.
 pub enum Input {
@@ -39,6 +41,23 @@ pub enum Input {
     Scroll(Point, Way, i32),
     Type(String),
     Press(Vec<Key>),
+}
+
+impl Input {
+    /// Where it uses the mouse.
+    pub fn points(&self) -> Vec<Point> {
+        match self {
+            Self::Move(at) | Self::Click(at, ..) | Self::Scroll(at, ..) => vec![*at],
+            Self::Drag(from, to) => vec![*from, *to],
+            Self::Type(_) | Self::Press(_) => vec![],
+        }
+    }
+
+    pub fn touches(&self, (left, top, right, bottom): Area) -> bool {
+        self.points()
+            .iter()
+            .any(|(x, y)| (left..right).contains(x) && (top..bottom).contains(y))
+    }
 }
 
 /// The server's names of keys. Any other single character is itself.
@@ -82,66 +101,104 @@ pub fn key(name: &str) -> Option<Key> {
     })
 }
 
-/// Does it. Whatever is still held when it fails is released with `enigo`.
-pub fn perform(input: &Input) -> Result<(), &'static str> {
+/// What the assistant's hand is told while it works.
+pub struct Reins<'a> {
+    pub hands: &'a Hands,
+    /// Its own pointer, which the user sees, goes along.
+    pub follow: &'a dyn Fn(Point),
+}
+
+/// macOS answers what a key is on the main thread only.
+pub fn needs_main_thread(input: &Input) -> bool {
+    cfg!(target_os = "macos") && matches!(input, Input::Type(_) | Input::Press(_))
+}
+
+/// Does it, and stops halfway when the user takes over. Whatever is still held then is
+/// released.
+pub fn perform(input: &Input, reins: &Reins) -> Result<(), &'static str> {
+    reins.hands.check()?;
     #[cfg(target_os = "linux")]
     if let Input::Type(text) = input {
-        return super::x11_text::write(text).map_err(|_| "input_failed");
+        let done = super::x11_text::write(text, reins.hands);
+        reins.hands.check()?;
+        return done.map_err(|_| "input_failed");
     }
     let settings = Settings {
         open_prompt_to_get_permissions: false,
         ..Settings::default()
     };
     let mut enigo = Enigo::new(&settings).map_err(|_| "input_not_allowed")?;
-    // The error itself could hold what was typed.
-    act(&mut enigo, input).map_err(|_| "input_failed")
+    act(&mut enigo, input, reins)
 }
 
-fn act(enigo: &mut Enigo, input: &Input) -> InputResult<()> {
-    let go = |enigo: &mut Enigo, (x, y): Point| enigo.move_mouse(x, y, Coordinate::Abs);
+/// The error itself could hold what was typed.
+fn done<T>(result: InputResult<T>) -> Result<T, &'static str> {
+    result.map_err(|_| "input_failed")
+}
+
+fn go(enigo: &mut Enigo, to: Point, reins: &Reins) -> Result<(), &'static str> {
+    let from = done(enigo.location())?;
+    let start = Instant::now();
+    for (point, at) in motion::path(from, to).into_iter().zip(1..) {
+        reins
+            .hands
+            .wait((motion::STEP * at).saturating_sub(start.elapsed()))?;
+        done(enigo.move_mouse(point.0, point.1, Coordinate::Abs))?;
+        (reins.follow)(point);
+    }
+    Ok(())
+}
+
+fn act(enigo: &mut Enigo, input: &Input, reins: &Reins) -> Result<(), &'static str> {
+    let hands = reins.hands;
     match input {
-        Input::Move(point) => go(enigo, *point),
+        Input::Move(point) => go(enigo, *point, reins),
         Input::Click(point, button, count) => {
-            go(enigo, *point)?;
-            sleep(BEFORE_CLICK);
+            go(enigo, *point, reins)?;
+            hands.wait(BEFORE_CLICK)?;
             let button = match button {
                 MouseButton::Left => Button::Left,
                 MouseButton::Middle => Button::Middle,
                 MouseButton::Right => Button::Right,
             };
-            (0..*count).try_for_each(|_| enigo.button(button, Direction::Click))
+            (0..*count).try_for_each(|_| done(enigo.button(button, Direction::Click)))
         }
         Input::Drag(from, to) => {
-            go(enigo, *from)?;
-            sleep(BEFORE_CLICK);
-            enigo.button(Button::Left, Direction::Press)?;
-            let moved = (1..=DRAG_STEPS).try_for_each(|step| {
-                sleep(DRAG_PAUSE);
-                let along = |start: i32, end: i32| start + (end - start) * step / DRAG_STEPS;
-                go(enigo, (along(from.0, to.0), along(from.1, to.1)))
-            });
-            sleep(BEFORE_CLICK);
+            go(enigo, *from, reins)?;
+            hands.wait(BEFORE_CLICK)?;
+            done(enigo.button(Button::Left, Direction::Press))?;
+            let moved = hands
+                .wait(BEFORE_CLICK)
+                .and_then(|()| go(enigo, *to, reins))
+                .and_then(|()| hands.wait(BEFORE_CLICK));
             // `enigo` releases keys by itself, and not the button.
-            enigo.button(Button::Left, Direction::Release)?;
+            done(enigo.button(Button::Left, Direction::Release))?;
             moved
         }
         Input::Scroll(point, way, amount) => {
-            go(enigo, *point)?;
-            match way {
-                Way::Up => enigo.scroll(-amount, Axis::Vertical),
-                Way::Down => enigo.scroll(*amount, Axis::Vertical),
-                Way::Left => enigo.scroll(-amount, Axis::Horizontal),
-                Way::Right => enigo.scroll(*amount, Axis::Horizontal),
-            }
+            go(enigo, *point, reins)?;
+            let (step, axis) = match way {
+                Way::Up => (-1, Axis::Vertical),
+                Way::Down => (1, Axis::Vertical),
+                Way::Left => (-1, Axis::Horizontal),
+                Way::Right => (1, Axis::Horizontal),
+            };
+            (0..*amount).try_for_each(|_| {
+                hands.wait(BETWEEN_SCROLLS)?;
+                done(enigo.scroll(step, axis))
+            })
         }
-        Input::Type(text) => enigo.text(text),
+        Input::Type(text) => text.chars().try_for_each(|character| {
+            hands.check()?;
+            done(enigo.text(character.encode_utf8(&mut [0; 4])))
+        }),
         Input::Press(keys) => {
             for key in keys {
-                enigo.key(*key, Direction::Press)?;
+                done(enigo.key(*key, Direction::Press))?;
             }
             keys.iter()
                 .rev()
-                .try_for_each(|key| enigo.key(*key, Direction::Release))
+                .try_for_each(|key| done(enigo.key(*key, Direction::Release)))
         }
     }
 }

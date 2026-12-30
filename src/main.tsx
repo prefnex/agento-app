@@ -18,6 +18,7 @@ import { handleLinks } from "@/platform/downloads";
 import { loadPreviews } from "@/platform/previews";
 import { applyLastTheme, rememberGuestMode } from "@/platform/theme";
 import { startDeviceCommands } from "@/screen_control/commands";
+import { startSessionSign } from "@/screen_control/session";
 import { startTray } from "@/tray/app_side";
 import { frame, openFrame } from "@/window/frame";
 import { restWhileHidden } from "@/window/rest";
@@ -42,6 +43,7 @@ async function openScreens(page: InertiaPage): Promise<void> {
   startNotifications();
   startInstantPages();
   startTray();
+  startSessionSign();
   startDeviceCommands();
   restWhileHidden();
   handleLinks();

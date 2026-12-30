@@ -4,6 +4,7 @@
 //! `hello` comes out as Arabic letters. Here every character gets a key of its own for a
 //! moment, one that no layout uses.
 
+use super::touch::Hands;
 use std::{collections::HashMap, process::Command, thread::sleep, time::Duration};
 use x11rb::{
     connection::Connection,
@@ -141,7 +142,7 @@ impl Keyboard {
         Ok(())
     }
 
-    fn write(&self, part: &[u32]) -> Result<()> {
+    fn write(&self, part: &[u32], hands: &Hands) -> Result<()> {
         let mut keys = HashMap::new();
         for symbol in part {
             if !keys.contains_key(symbol) {
@@ -153,6 +154,7 @@ impl Keyboard {
         self.connection.sync()?;
         sleep(BETWEEN_KEYS);
         for symbol in part {
+            hands.check()?;
             self.press(keys[symbol])?;
         }
         sleep(FOR_PROGRAMS);
@@ -169,12 +171,13 @@ impl Drop for Keyboard {
     }
 }
 
-pub fn write(text: &str) -> Result<()> {
+/// Stops halfway when the user takes over.
+pub fn write(text: &str, hands: &Hands) -> Result<()> {
     let _fcitx = ClosedFcitx::close();
     let keyboard = Keyboard::open()?;
     parts(text, keyboard.free.len())
         .iter()
-        .try_for_each(|part| keyboard.write(part))
+        .try_for_each(|part| keyboard.write(part, hands))
 }
 
 #[cfg(test)]

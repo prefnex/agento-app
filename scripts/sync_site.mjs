@@ -32,6 +32,7 @@ const core = path.resolve(values.core);
 /** Screens that belong to the browser only: the admin panel and the landing page. */
 const SITE_ONLY = [
   "inertia/pages/admin",
+  "inertia/components/admin",
   "inertia/pages/home.tsx",
   "inertia/pages/auth/authorize_app.tsx",
   "inertia/pages/auth/reset_password.tsx",

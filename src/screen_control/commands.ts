@@ -3,6 +3,7 @@ import { request } from "@/gateway/api";
 import type { Schema } from "@/gateway/contract";
 import { type LiveEvent, liveStream } from "@/live/stream";
 import { perform } from "@/platform/screen_control";
+import { sessionIsShown } from "./session";
 
 let last: Promise<void> = Promise.resolve();
 
@@ -14,6 +15,7 @@ let last: Promise<void> = Promise.resolve();
  */
 async function carryOut(id: string): Promise<void> {
   try {
+    await sessionIsShown();
     const command = await request<Schema<"DeviceCommand">>(
       "POST",
       `/screen-control/commands/${id}/take`

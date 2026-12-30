@@ -1,0 +1,54 @@
+/* Both windows are transparent, and larger than what is drawn in them. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  background: transparent;
+}
+
+.sign-bar {
+  animation: sign-in 220ms var(--ease-out);
+}
+
+/* The tip is 10px from both edges: `TIP` in `sign.rs`. */
+.sign-pointer {
+  position: absolute;
+  top: 6px;
+  left: 4px;
+}
+
+/* It tries to go on, and can't. */
+.sign-pointer[data-blocked="true"] {
+  animation: sign-try 1.6s ease-in-out infinite;
+}
+
+@keyframes sign-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes sign-try {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  8%,
+  24% {
+    transform: translate(6px, 2px);
+  }
+  16%,
+  32% {
+    transform: translate(-4px, -1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-bar,
+  .sign-pointer[data-blocked="true"] {
+    animation: none;
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "sign",
+  "description": "The bar and the pointer of a screen control session only talk to the app's window",
+  "local": true,
+  "windows": ["sign", "pointer"],
+  "permissions": ["core:event:default"]
+}

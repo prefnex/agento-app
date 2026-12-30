@@ -1,6 +1,8 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod notifications;
+mod screen_control;
 mod token;
 mod tray;
 
@@ -65,11 +67,18 @@ fn main() {
         .plugin(stay_in_app())
         .manage(token::Session::default())
         .manage(tray::Tray::default())
+        .manage(screen_control::Control::default())
         .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
             token::read_token,
             token::write_token,
             token::remove_token,
+            notifications::notify,
+            screen_control::support::screen_control_support,
+            screen_control::support::open_screen_control_permissions,
+            screen_control::is_screen_control_enabled,
+            screen_control::set_screen_control_enabled,
+            screen_control::perform_device_command,
             tray::set_tray_texts,
             tray::open_from_tray,
             tray::show_tray_panel,

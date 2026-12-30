@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { translate } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 import { expireShared } from "@/gateway/shared";
+import { reportScreenControlSupport } from "@/overrides/screen_control";
+import { notifyOfReplies } from "./notifications";
 import { liveStream } from "./stream";
 
 /** Several changes at once, such as an action with many steps, read once. */
@@ -59,6 +61,7 @@ function onStatus(isConnected: boolean): void {
     clearTimeout(offlineTimer);
     offlineTimer = undefined;
     toast.dismiss("live");
+    reportScreenControlSupport();
     return;
   }
   // Counted from the first failure, not from the last try.
@@ -95,10 +98,15 @@ export function startLive(): void {
 
   liveStream.listen(onEvent);
   liveStream.onStatus = onStatus;
-  liveStream.onReconnect = () => refresh();
+  liveStream.onReconnect = () => {
+    refresh();
+    notifyOfReplies();
+  };
   window.addEventListener("online", () => liveStream.retryNow());
   window.addEventListener("focus", () => {
     liveStream.retryNow();
+    // Back from the system's settings, maybe.
+    reportScreenControlSupport();
     // The link in the email opened in the browser, and no event says so.
     if (session.token && window.location.pathname === "/verify-email") {
       refresh();

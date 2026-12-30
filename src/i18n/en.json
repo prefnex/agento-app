@@ -2,6 +2,7 @@
   "memoryImported": "{count, plural, one {# thing was} other {# things were}} saved to your memory.",
   "notInApp": "This can be done on the site only.",
   "offline": "The server can't be reached. Check your internet connection.",
+  "newMessage": "New message",
   "reconnecting": "Connection lost. Reconnecting…",
   "downloadSaved": "The file was saved.",
   "downloadFailed": "The file couldn't be downloaded.",

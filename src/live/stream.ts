@@ -2,6 +2,7 @@ import { apiHeaders, apiUrl, request } from "@/gateway/api";
 import { session } from "@/gateway/session";
 
 export interface LiveEvent {
+  commandId?: string;
   conversationId?: string;
   type: string;
 }

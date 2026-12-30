@@ -57,6 +57,10 @@ export default defineConfig(({ mode }) => ({
       // What the screens of the site import (see scripts/sync_site.mjs).
       { find: "~/lib/passkey", replacement: src("overrides/passkey.ts") },
       {
+        find: "~/lib/screen_control",
+        replacement: src("overrides/screen_control.ts"),
+      },
+      {
         find: "@adonisjs/transmit-client",
         replacement: src("overrides/transmit_client.ts"),
       },

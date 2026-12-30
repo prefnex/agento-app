@@ -1214,11 +1214,23 @@ const routes = {
     tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"fetch-models"]],
     types: placeholder as Registry['admin.aiProviders.fetchModels']['types'],
   },
+  'admin.aiProviders.addModel': {
+    methods: ["POST"],
+    pattern: '/admin/ai-providers/:id/models',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"]],
+    types: placeholder as Registry['admin.aiProviders.addModel']['types'],
+  },
   'admin.aiProviders.updateModel': {
     methods: ["PATCH"],
     pattern: '/admin/ai-providers/:id/models/:modelId',
     tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"],[1,"modelId"]],
     types: placeholder as Registry['admin.aiProviders.updateModel']['types'],
+  },
+  'admin.aiProviders.deleteModel': {
+    methods: ["DELETE"],
+    pattern: '/admin/ai-providers/:id/models/:modelId',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"],[1,"modelId"]],
+    types: placeholder as Registry['admin.aiProviders.deleteModel']['types'],
   },
   'app.authorize': {
     methods: ["GET","HEAD"],
@@ -1945,6 +1957,12 @@ const routes = {
     pattern: '/api/v1/settings/security/devices/revoke-others',
     tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"security"],[0,"devices"],[0,"revoke-others"]],
     types: placeholder as Registry['api.v1.settings.security.devices.revoke_others']['types'],
+  },
+  'api.v1.settings.security.screen_control.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/settings/security/screen-control',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"security"],[0,"screen-control"]],
+    types: placeholder as Registry['api.v1.settings.security.screen_control.update']['types'],
   },
   'api.v1.settings.security.vault_key.export': {
     methods: ["GET","HEAD"],

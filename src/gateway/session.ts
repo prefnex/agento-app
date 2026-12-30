@@ -1,3 +1,4 @@
+import { setEnabledHere } from "@/platform/screen_control";
 import { tokenStore } from "@/platform/token_store";
 
 const LOCALE_KEY = "agento.locale";
@@ -36,6 +37,8 @@ class Session {
   async signOut(): Promise<void> {
     this.token = null;
     this.challenge = null;
+    // The next sign-in is a new device to the server, and may be another person.
+    await setEnabledHere(false).catch(() => undefined);
     await tokenStore.remove(this.instance);
   }
 

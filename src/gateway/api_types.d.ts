@@ -481,7 +481,8 @@ export interface paths {
          *     `editedPayload`, and opens a new approval for that version.
          *
          *     Errors: `APPROVAL_NOT_FOUND`, `INVALID_APPROVAL_DECISION`, `E_VALIDATION_ERROR`,
-         *     and `APPROVAL_CLOSED` (409) with the status now as its `reason`.
+         *     `APPROVAL_CLOSED` (409) with the status now as its `reason`, and
+         *     `SCREEN_CONTROL_ACTIVE` (409) while the assistant controls a screen of the user.
          */
         post: operations["decideApproval"];
         delete?: never;
@@ -2315,6 +2316,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/screen-control/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The screen control session on this device
+         * @description Read it when the app starts and on `account.changed` with the area `screen_control`.
+         */
+        get: operations["getScreenControlSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/screen-control/sessions/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause the session
+         * @description Only the session's own device. Errors: `SCREEN_CONTROL_SESSION_NOT_FOUND`.
+         */
+        post: operations["pauseScreenControlSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/screen-control/sessions/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a paused session
+         * @description Only the session's own device. Errors: `SCREEN_CONTROL_SESSION_NOT_FOUND`.
+         */
+        post: operations["resumeScreenControlSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/screen-control/sessions/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the session
+         * @description Only the session's own device. Errors: `SCREEN_CONTROL_SESSION_NOT_FOUND`.
+         */
+        post: operations["stopScreenControlSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/screen-control/commands/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a command, once
+         * @description Call it on `device.command`. A command can be read once, by the session's own
+         *     device, while the session runs. Never run one twice.
+         *
+         *     Errors: `DEVICE_COMMAND_NOT_FOUND` and `E_TOO_MANY_REQUESTS`.
+         */
+        post: operations["takeDeviceCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/screen-control/commands/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send what a command did
+         * @description Once, with a picture of the screen after it. The body may be 1 MB at most.
+         *
+         *     Errors: `DEVICE_COMMAND_NOT_FOUND`, `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+         */
+        post: operations["answerDeviceCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security/screen-control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn screen control on or off for this device
+         * @description Always the device of the token. Without `enabled`, only what the system allows is
+         *     saved: send it when the app starts and when it changes.
+         *
+         *     Errors: `SCREEN_CONTROL_UNSUPPORTED` and `E_VALIDATION_ERROR`.
+         */
+        put: operations["updateScreenControl"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/security/devices/revoke-others": {
         parameters: {
             query?: never;
@@ -2882,7 +3041,7 @@ export interface components {
         LiveMessage: {
             channel: string;
             /** @description Ignore an event whose `type` you do not know. */
-            payload: components["schemas"]["ConversationDraftEvent"] | components["schemas"]["ConversationChangedEvent"] | components["schemas"]["AssistantChangedEvent"] | components["schemas"]["AssistantExpressionEvent"] | components["schemas"]["AccountChangedEvent"];
+            payload: components["schemas"]["ConversationDraftEvent"] | components["schemas"]["ConversationChangedEvent"] | components["schemas"]["AssistantChangedEvent"] | components["schemas"]["AssistantExpressionEvent"] | components["schemas"]["AccountChangedEvent"] | components["schemas"]["DeviceCommandEvent"];
         };
         /** @description The reply being written. `text` is all of it so far, not the new part. */
         ConversationDraftEvent: {
@@ -3443,6 +3602,118 @@ export interface components {
             pausedUntil: string | null;
             closureGraceDays: number;
         };
+        /**
+         * @description A device of the user has a command to read. Only the one with a screen control
+         *     session takes it.
+         */
+        DeviceCommandEvent: {
+            /** @constant */
+            type: "device.command";
+            /** Format: uuid */
+            commandId: string;
+        };
+        ScreenControlSession: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {unknown} */
+            status: "running" | "paused" | "waiting_approval";
+            goal: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @description The picture of a whole screen that a command's coordinates belong to. */
+        ScreenView: {
+            screen: number;
+            width: number;
+            height: number;
+        };
+        DeviceCommand: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: date-time */
+            expiresAt: string;
+            action: components["schemas"]["DeviceAction"];
+            view: components["schemas"]["ScreenView"] | null;
+        };
+        /** @description Coordinates are pixels of `view`. */
+        DeviceAction: {
+            /** @constant */
+            type: "screenshot";
+            screen?: number;
+        } | {
+            /** @constant */
+            type: "zoom";
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        } | {
+            /** @constant */
+            type: "move";
+            x: number;
+            y: number;
+        } | {
+            /** @constant */
+            type: "click";
+            x: number;
+            y: number;
+            /** @enum {unknown} */
+            button: "left" | "middle" | "right";
+            count: number;
+        } | {
+            /** @constant */
+            type: "drag";
+            x: number;
+            y: number;
+            toX: number;
+            toY: number;
+        } | {
+            /** @constant */
+            type: "scroll";
+            x: number;
+            y: number;
+            /** @enum {unknown} */
+            direction: "up" | "down" | "left" | "right";
+            amount: number;
+        } | {
+            /** @constant */
+            type: "type";
+            text: string;
+        } | {
+            /** @constant */
+            type: "press";
+            keys: string[];
+        } | {
+            /** @constant */
+            type: "wait";
+            seconds: number;
+        };
+        DeviceCommandResult: {
+            /**
+             * @description `refused`: nothing was done. `failed`: it was tried, and a part may have happened.
+             * @enum {unknown}
+             */
+            status: "done" | "refused" | "failed";
+            reason?: string;
+            /** @description How many screens the device has. */
+            screens?: number;
+            /** @description The screen after the command, or the area a `zoom` asked for. */
+            image?: {
+                screen: number;
+                width: number;
+                height: number;
+                /** @constant */
+                mimeType: "image/jpeg";
+                /** @description Base64. */
+                data: string;
+            };
+        };
+        /** @enum {string} */
+        ScreenControlSupport: "ready" | "permission_required" | "unsupported";
         SecuritySettings: {
             reauthFresh: boolean;
             twoFactorEnabled: boolean;
@@ -3468,6 +3739,9 @@ export interface components {
                 /** Format: date-time */
                 lastUsedAt: string;
                 isCurrent: boolean;
+                screenControlEnabled: boolean;
+                /** @description What the app on it last reported. Null when it never did. */
+                screenControlSupport: components["schemas"]["ScreenControlSupport"] | null;
             }[];
             vaultKey: {
                 /** @enum {unknown} */
@@ -6808,6 +7082,177 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getScreenControlSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session, or null when none runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            session: components["schemas"]["ScreenControlSession"] | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    pauseScreenControlSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    resumeScreenControlSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    stopScreenControlSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    takeDeviceCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The command */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DeviceCommand"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    answerDeviceCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCommandResult"];
+            };
+        };
+        responses: {
+            /** @description Received */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateScreenControl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    support: components["schemas"]["ScreenControlSupport"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
             204: {
                 headers: {
                     [name: string]: unknown;

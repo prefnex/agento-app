@@ -1,18 +1,22 @@
 //! What this computer is, in short, so the assistant can answer about it (P026 SCN-06).
 //! Never its name, its user, or what is on it.
 
-use serde::{Deserialize, Serialize};
+use crate::store;
+use serde::Serialize;
 use std::{env, fs, path::Path, sync::OnceLock};
 use sysinfo::{Disks, System};
 use tauri::{AppHandle, Manager, Runtime};
 
-const FILE: &str = "device.json";
+/// Its name in the local database.
+const NAME: &str = "device";
+/// Where it was before the database. Not encrypted, so it goes.
+const OLD_FILE: &str = "device.json";
 /// The longest line the server takes.
 const LONGEST: usize = 80;
 const GB: f64 = 1024.0 * 1024.0 * 1024.0;
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Device {
     os: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -98,29 +102,16 @@ fn read(home: Option<&Path>) -> Device {
     }
 }
 
-/// Keeps it in `file`, which is written only when it is missing or something changed.
-fn keep(device: &Device, file: &Path) -> std::io::Result<()> {
-    let kept = fs::read(file)
-        .ok()
-        .and_then(|text| serde_json::from_slice::<Device>(&text).ok());
-    if kept.as_ref() == Some(device) {
-        return Ok(());
-    }
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    fs::write(file, serde_json::to_vec_pretty(device)?)
-}
-
 fn this_device<R: Runtime>(app: &AppHandle<R>) -> Device {
     app.state::<ThisDevice>()
         .0
         .get_or_init(|| {
             let device = read(app.path().home_dir().ok().as_deref());
             if let Ok(folder) = app.path().app_local_data_dir() {
-                if let Err(error) = keep(&device, &folder.join(FILE)) {
-                    eprintln!("Could not keep the details of this device: {error}");
-                }
+                let _ = fs::remove_file(folder.join(OLD_FILE));
+            }
+            if let Ok(text) = serde_json::to_string(&device) {
+                store::keep(app, NAME, &text);
             }
             device
         })
@@ -143,24 +134,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn it_reads_this_computer_and_keeps_it_until_it_changes() {
-        let mut device = read(Some(Path::new("/")));
+    fn it_reads_this_computer() {
+        let device = read(Some(Path::new("/")));
         println!("{device:?}");
         assert!(!device.os.is_empty());
         assert!(device.memory_gb > Some(0));
-
-        let folder = env::temp_dir().join(format!("agento-device-{}", std::process::id()));
-        let file = folder.join(FILE);
-        keep(&device, &file).unwrap();
-        let first = fs::metadata(&file).unwrap().modified().unwrap();
-        keep(&device, &file).unwrap();
-        assert_eq!(first, fs::metadata(&file).unwrap().modified().unwrap());
-
-        device.memory_gb = Some(1);
-        keep(&device, &file).unwrap();
-        let kept: Device = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
-        assert_eq!(kept, device);
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

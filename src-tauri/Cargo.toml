@@ -10,10 +10,12 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 base64 = "0.22"
 enigo = "0.6.1"
+getrandom = "0.4"
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 # `images` for the app's icon in a notification, which only Linux takes from us.
 notify-rust = { version = "4.19.1", features = ["images_no_default_features"] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled-sqlcipher-vendored-openssl"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk"] }

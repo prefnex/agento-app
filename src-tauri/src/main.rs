@@ -4,6 +4,7 @@
 mod device;
 mod notifications;
 mod screen_control;
+mod store;
 mod token;
 mod tray;
 
@@ -68,6 +69,7 @@ fn main() {
         .plugin(stay_in_app())
         .manage(token::Session::default())
         .manage(device::ThisDevice::default())
+        .manage(store::Store::default())
         .manage(tray::Tray::default())
         .manage(screen_control::Control::default())
         .on_window_event(tray::on_window_event)

@@ -4,17 +4,28 @@
 mod capture;
 mod guard;
 mod input;
+mod motion;
+pub mod sign;
 pub mod support;
+mod touch;
 mod view;
 #[cfg(target_os = "linux")]
 mod x11_text;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use guard::Guard;
-use input::{Input, MouseButton, Way};
+use image::RgbImage;
+use input::{Area, Input, MouseButton, Reins, Way};
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf, sync::Mutex, thread::sleep, time::Duration};
+use sign::Sign;
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use touch::Hands;
 use view::{Screen, View};
 
 /// What a click opened is drawn by then, most of the time.
@@ -23,7 +34,17 @@ const LONGEST_WAIT: f64 = 10.0;
 const LONGEST_TEXT: usize = 2000;
 
 #[derive(Default)]
-pub struct Control(Mutex<Guard>);
+pub struct Control {
+    guard: Mutex<Guard>,
+    hands: Arc<Hands>,
+    sign: Sign,
+}
+
+impl Control {
+    fn guard(&self) -> MutexGuard<'_, Guard> {
+        self.guard.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -191,7 +212,7 @@ fn plan(action: Action, view: Option<View>, screens: &[Screen]) -> Result<Plan, 
 
 /// The parts of the screen Agento's own windows cover, and whether one has the keyboard.
 struct OwnWindows {
-    areas: Vec<(i32, i32, i32, i32)>,
+    areas: Vec<Area>,
     has_keyboard: bool,
 }
 
@@ -199,64 +220,71 @@ impl OwnWindows {
     fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
         let windows: Vec<WebviewWindow<R>> = app
             .webview_windows()
-            .into_values()
+            .into_iter()
+            // Clicks go through the assistant's own pointer.
+            .filter(|(label, _)| label != sign::POINTER)
+            .map(|(_, window)| window)
             // One we can't ask about counts as visible.
             .filter(|window| {
                 window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false)
             })
             .collect();
-        let area = |window: &WebviewWindow<R>| {
-            let (at, size) = (window.outer_position().ok()?, window.outer_size().ok()?);
-            // The mouse moves in points on macOS, and in pixels elsewhere.
-            let scale = if cfg!(target_os = "macos") {
-                window.scale_factor().ok()?
-            } else {
-                1.0
-            };
-            let unit = |pixels: f64| (pixels / scale) as i32;
-            Some((
-                unit(at.x.into()),
-                unit(at.y.into()),
-                unit(f64::from(at.x) + f64::from(size.width)),
-                unit(f64::from(at.y) + f64::from(size.height)),
-            ))
-        };
         Self {
             has_keyboard: windows
                 .iter()
                 .any(|window| window.is_focused().unwrap_or(true)),
-            areas: windows.iter().filter_map(area).collect(),
+            areas: windows.iter().filter_map(Self::area).collect(),
         }
+    }
+
+    fn area<R: Runtime>(window: &WebviewWindow<R>) -> Option<Area> {
+        let (at, size) = (window.outer_position().ok()?, window.outer_size().ok()?);
+        // The mouse moves in points on macOS, and in pixels elsewhere.
+        let scale = if cfg!(target_os = "macos") {
+            window.scale_factor().ok()?
+        } else {
+            1.0
+        };
+        let unit = |pixels: f64| (pixels / scale) as i32;
+        Some((
+            unit(at.x.into()),
+            unit(at.y.into()),
+            unit(f64::from(at.x) + f64::from(size.width)),
+            unit(f64::from(at.y) + f64::from(size.height)),
+        ))
     }
 
     /// The assistant never uses the app that approves for it (DC-33, SCN-21).
     fn refuse(&self, input: &Input) -> bool {
-        let covers = |(x, y): (i32, i32)| {
-            self.areas.iter().any(|&(left, top, right, bottom)| {
-                (left..right).contains(&x) && (top..bottom).contains(&y)
-            })
-        };
         match input {
-            Input::Click(point, ..) => covers(*point),
-            Input::Drag(from, to) => covers(*from) || covers(*to),
+            Input::Click(..) | Input::Drag(..) => {
+                self.areas.iter().any(|area| input.touches(*area))
+            }
             Input::Type(_) | Input::Press(_) => self.has_keyboard,
             Input::Move(_) | Input::Scroll(..) => false,
         }
     }
 }
 
-fn whole(screen: &Screen) -> Result<Picture, &'static str> {
+/// The screen without what this app adds to it.
+fn photograph<R: Runtime>(app: &AppHandle<R>, screen: &Screen) -> Result<RgbImage, &'static str> {
+    let _hidden = sign::hide_from_picture(app);
+    capture::capture(screen)
+}
+
+fn whole<R: Runtime>(app: &AppHandle<R>, screen: &Screen) -> Result<Picture, &'static str> {
     let view = screen.view();
-    let bytes = capture::encode(capture::capture(screen)?, (view.width, view.height))?;
+    let bytes = capture::encode(photograph(app, screen)?, (view.width, view.height))?;
     Ok(picture(view, &bytes))
 }
 
 /// One area in all the detail the screen has. `area` is in pixels of the view.
-fn zoomed(
+fn zoomed<R: Runtime>(
+    app: &AppHandle<R>,
     screen: &Screen,
     (x, y, width, height): (u32, u32, u32, u32),
 ) -> Result<Picture, &'static str> {
-    let full = capture::capture(screen)?;
+    let full = photograph(app, screen)?;
     let seen = screen.view();
     let across = |at: u32| (u64::from(at) * u64::from(full.width()) / u64::from(seen.width)) as u32;
     let down = |at: u32| (u64::from(at) * u64::from(full.height()) / u64::from(seen.height)) as u32;
@@ -286,17 +314,29 @@ fn picture(view: View, bytes: &[u8]) -> Picture {
     }
 }
 
-/// macOS answers what a key is on the main thread only.
-fn use_input<R: Runtime>(app: &AppHandle<R>, input: Input) -> Result<(), &'static str> {
-    if cfg!(target_os = "macos") {
+fn use_input<R: Runtime>(
+    app: &AppHandle<R>,
+    hands: &Arc<Hands>,
+    input: Input,
+) -> Result<(), &'static str> {
+    if input::needs_main_thread(&input) {
         let (tell, told) = std::sync::mpsc::channel();
+        let hands = Arc::clone(hands);
         app.run_on_main_thread(move || {
-            let _ = tell.send(input::perform(&input));
+            let reins = Reins {
+                hands: &hands,
+                follow: &|_| {},
+            };
+            let _ = tell.send(input::perform(&input, &reins));
         })
         .map_err(|_| "input_failed")?;
         told.recv().map_err(|_| "input_failed")?
     } else {
-        input::perform(&input)
+        let reins = Reins {
+            hands,
+            follow: &|point| sign::move_pointer(app, point),
+        };
+        input::perform(&input, &reins)
     }
 }
 
@@ -304,11 +344,13 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
     let refuse = |reason| Outcome::without_picture("refused", reason);
     // Held to the end: one command at a time.
     let control = app.state::<Control>();
-    let mut guard = control
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let hands = &control.hands;
+    let mut guard = control.guard();
     if let Err(reason) = guard.admit(is_enabled(app), &command.session_id, &command.id) {
+        return refuse(reason);
+    }
+    // While it is paused nothing runs, not even a picture (DC-32).
+    if let Err(reason) = hands.check() {
         return refuse(reason);
     }
 
@@ -318,21 +360,32 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
     };
     let taken = match plan(command.action, command.view, &screens) {
         Err(reason) => return refuse(reason),
-        Ok(Plan::Look(screen)) => whole(&screen),
-        Ok(Plan::Zoom(screen, area)) => zoomed(&screen, area),
+        Ok(Plan::Look(screen)) => whole(app, &screen),
+        Ok(Plan::Zoom(screen, area)) => zoomed(app, &screen, area),
         Ok(Plan::Wait(screen, time)) => {
-            sleep(time);
-            whole(&screen)
+            if let Err(reason) = hands.wait(time) {
+                return refuse(reason);
+            }
+            whole(app, &screen)
         }
         Ok(Plan::Use(screen, input)) => {
+            match hands.wait_until_still() {
+                Ok(None) => {}
+                Ok(Some(event)) => {
+                    sign::on_hands(app, event);
+                    return refuse(hands.check().err().unwrap_or("app_error"));
+                }
+                Err(reason) => return refuse(reason),
+            }
+            sign::make_way(app, &input, &screen);
             if OwnWindows::of(app).refuse(&input) {
                 return refuse("agento_window");
             }
-            if let Err(reason) = use_input(app, input) {
+            let used = use_input(app, hands, input).and_then(|()| hands.wait(BEFORE_PICTURE));
+            if let Err(reason) = used {
                 return Outcome::without_picture("failed", reason);
             }
-            sleep(BEFORE_PICTURE);
-            whole(&screen)
+            whole(app, &screen)
         }
     };
     match taken {

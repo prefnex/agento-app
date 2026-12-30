@@ -34,6 +34,7 @@ dependencies = [
  "image",
  "keyring",
  "notify-rust",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "tauri",
@@ -45,6 +46,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-os",
  "tauri-plugin-single-instance",
+ "windows 0.61.3",
  "x11rb",
  "xcap",
 ]

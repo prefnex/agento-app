@@ -1,17 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Schema } from "@/gateway/contract";
 
-/**
- * The sign that is always on screen during a session (SCN-30) comes with K117.
- * The app refuses every command without it, so until then it offers nothing.
- */
-const HAS_SESSION_SIGN: boolean = false;
-
 /** The native side of screen control (P026, T306). A browser has none. */
 export async function readSupport(): Promise<Schema<"ScreenControlSupport"> | null> {
-  return HAS_SESSION_SIGN && isTauri()
-    ? await invoke("screen_control_support")
-    : null;
+  return isTauri() ? await invoke("screen_control_support") : null;
 }
 
 export async function openPermissions(): Promise<void> {

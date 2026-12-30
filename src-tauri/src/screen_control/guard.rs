@@ -22,14 +22,21 @@ pub struct Guard {
 impl Guard {
     /// Called by the sign itself: with a session once it is visible, and without one
     /// when it goes. The time is counted here, so a wrong clock changes nothing.
-    // The sign is K117. Until then nothing calls this, so every command is refused.
-    #[allow(dead_code)]
     pub fn show(&mut self, session: Option<(String, Duration)>) {
-        self.done.clear();
+        let is_same = |shown: &Shown| session.as_ref().is_some_and(|(id, _)| *id == shown.session);
+        if !self.shown.as_ref().is_some_and(is_same) {
+            self.done.clear();
+        }
         self.shown = session.map(|(session, left)| Shown {
             session,
             ends: Instant::now() + left,
         });
+    }
+
+    pub fn is_showing(&self, session: &str) -> bool {
+        self.shown
+            .as_ref()
+            .is_some_and(|shown| shown.session == session)
     }
 
     /// Lets a command through, once.
@@ -75,6 +82,10 @@ mod tests {
         assert_eq!(guard.admit(true, "s", "1"), Ok(()));
         assert_eq!(guard.admit(true, "s", "1"), Err("already_done"));
         assert_eq!(guard.admit(true, "s", "2"), Ok(()));
+
+        // Told again, with the time that is left. What was done stays done.
+        guard.show(Some(("s".into(), MINUTE)));
+        assert_eq!(guard.admit(true, "s", "2"), Err("already_done"));
 
         guard.show(Some(("s".into(), Duration::ZERO)));
         assert_eq!(guard.admit(true, "s", "3"), Err("time_is_over"));

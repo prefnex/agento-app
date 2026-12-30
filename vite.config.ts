@@ -46,8 +46,8 @@ export default defineConfig(({ mode }) => ({
     target: ["chrome111", "safari16.4"],
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {
-      // The window, and the panel of the tray.
-      input: ["index.html", "tray.html"],
+      // The window, the panel of the tray, and the sign of a screen control session.
+      input: ["index.html", "tray.html", "sign.html"],
     },
   },
 

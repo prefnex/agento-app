@@ -3698,6 +3698,10 @@ export interface components {
              * @enum {unknown}
              */
             status: "done" | "refused" | "failed";
+            /**
+             * @description `user_took_over`: the user touched the mouse or the keyboard. The session is
+             *     paused until the device resumes it.
+             */
             reason?: string;
             /** @description How many screens the device has. */
             screens?: number;

@@ -19,13 +19,7 @@ function Sign({ state }: { state: SignState }) {
   useEffect(() => {
     invoke("sign_is_drawn");
   }, []);
-  return isPointer ? (
-    <Pointer state={state} />
-  ) : (
-    <div className="flex h-dvh items-center px-3 pb-2">
-      <Bar state={state} />
-    </div>
-  );
+  return isPointer ? <Pointer state={state} /> : <Bar state={state} />;
 }
 
 const container = document.createElement("div");

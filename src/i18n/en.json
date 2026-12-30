@@ -61,6 +61,20 @@
     "control": "I want control",
     "stop": "End",
     "openChat": "Open chat",
-    "blocked": "I can't move the mouse right now"
+    "blocked": "I can't move the mouse right now",
+    "activity": {
+      "thinking": "Thinking",
+      "screenshot": "Looking at the screen",
+      "zoom": "Taking a closer look",
+      "move": "Moving the mouse",
+      "click": "Clicking",
+      "drag": "Dragging",
+      "scroll": "Scrolling",
+      "type": "Typing",
+      "press": "Pressing keys",
+      "wait": "Waiting for it to load",
+      "open_app": "Opening a program"
+    },
+    "you": "You"
   }
 }

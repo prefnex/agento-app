@@ -27,7 +27,7 @@ vi.mock("@/gateway/api", () => ({
     if (step === "take" && !waiting.delete(id)) {
       return Promise.reject(new Error("not found"));
     }
-    return Promise.resolve({ id });
+    return Promise.resolve({ action: { type: "screenshot" }, id });
   },
 }));
 

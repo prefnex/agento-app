@@ -5,13 +5,13 @@ import type { Schema } from "@/gateway/contract";
 import { translate } from "@/gateway/messages";
 import { session } from "@/gateway/session";
 import { me } from "@/gateway/shared";
+import { isControlling } from "@/screen_control/session";
 import { chatLabel } from "~/components/chats/chat_label";
+import { plainText } from "./plain_text";
 import { liveStream } from "./stream";
 
 type Chat = Schema<"ConversationSummary">;
 type Message = Schema<"Message">;
-
-const LONGEST_BODY = 200;
 
 /** One stay in the tray. Times are the server's. */
 interface Stay {
@@ -27,20 +27,6 @@ const time = (value: string | null) => (value ? Date.parse(value) : 0);
 const readChats = () => request<Chat[]>("GET", "/conversations");
 const newest = (chats: Chat[], from: number) =>
   Math.max(from, ...chats.map((chat) => time(chat.lastActivityAt)));
-
-/** A notification shows plain text: the reply without its Markdown. */
-export function plainText(markdown: string): string {
-  const text = markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*(?:```.*|#{1,6}\s+|>\s?|[-*+]\s+)/gm, "")
-    .replace(/(\*\*|__|~~|`)/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const characters = [...text];
-  return characters.length > LONGEST_BODY
-    ? `${characters.slice(0, LONGEST_BODY).join("").trimEnd()}…`
-    : text;
-}
 
 /** The assistant's last message after `since`, if it wrote any. */
 export function newReply(messages: Message[], since: number): Message | null {
@@ -124,7 +110,7 @@ export function startNotifications(): void {
     }
   });
   liveStream.listen(({ type }) => {
-    if (type === "conversation.changed") {
+    if (type === "conversation.changed" && !isControlling()) {
       notifyOfReplies();
     }
   });

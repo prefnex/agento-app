@@ -4,11 +4,13 @@ import { ApiError, request } from "@/gateway/api";
 import type { Schema } from "@/gateway/contract";
 import { session as account } from "@/gateway/session";
 import { me } from "@/gateway/shared";
+import { plainText } from "@/live/plain_text";
 import { liveStream } from "@/live/stream";
 import {
   SIGN_ASK,
   SIGN_HAPPENED,
   SIGN_STATE,
+  type SignActivity,
   type SignButton,
   type SignState,
 } from "@/sign/state";
@@ -19,10 +21,15 @@ const ROUTE = "/screen-control";
 /** Long enough to read that it is over. */
 const GOODBYE_MS = 5000;
 const RETRY_MS = 3000;
+/** Long enough to read a message on the island. */
+const MESSAGE_MS = 8000;
 
 let shown: SignState | null = null;
 let current: string | null = null;
 let closing: ReturnType<typeof setTimeout> | undefined;
+let hiding: ReturnType<typeof setTimeout> | undefined;
+/** The newest message the island knows of, by the server's clock. */
+let lastMessageAt = 0;
 /** The user has the mouse, whatever the server says, until they give it back. */
 let taken: "touched" | "yours" | null = null;
 /** Stopped here. The server may not know yet, so its word on them doesn't count. */
@@ -42,6 +49,36 @@ function show(change: Partial<SignState>): void {
     emitTo("sign", SIGN_STATE, shown);
     emitTo("pointer", SIGN_STATE, shown);
   }
+}
+
+/** What it does goes to the island. A step without words of its own keeps the last. */
+export function showActivity(activity: SignActivity): void {
+  show({
+    activity: { ...activity, note: activity.note ?? shown?.activity.note },
+  });
+}
+
+/** While it controls the device, the island tells what a notification would. */
+export function isControlling(): boolean {
+  return current !== null;
+}
+
+/** A message in the chat, from the user or the assistant, shows on the island. */
+async function showMessages(conversationId: string): Promise<void> {
+  const { messages } = await request<{ messages: Schema<"Message">[] }>(
+    "GET",
+    `/conversations/${conversationId}/messages`
+  );
+  const message = messages.at(-1);
+  const at = Date.parse(message?.createdAt ?? "");
+  const text = plainText(message?.content ?? "");
+  if (!(message && text && at > lastMessageAt)) {
+    return;
+  }
+  lastMessageAt = at;
+  show({ message: { isFromUser: message.role === "user", text } });
+  clearTimeout(hiding);
+  hiding = setTimeout(() => show({ message: null }), MESSAGE_MS);
 }
 
 async function close(): Promise<void> {
@@ -82,9 +119,11 @@ async function display(session: Session): Promise<void> {
   if (current !== session.id) {
     shown = null;
     taken = null;
+    lastMessageAt = Date.parse(session.startedAt);
   }
   const endsAt = shown?.endsAt ?? endOf(session);
   shown = {
+    activity: shown?.activity ?? { type: "thinking" },
     assistant:
       (me.last ?? (await me.get().catch(() => null)))?.assistant ?? null,
     endsAt,
@@ -92,6 +131,7 @@ async function display(session: Session): Promise<void> {
     isOffline: false,
     kind: kindOf(session.status),
     locale: account.locale,
+    message: shown?.message ?? null,
   };
   await invoke("show_screen_control", {
     isRunning: session.status === "running",
@@ -184,7 +224,10 @@ export function startSessionSign(): void {
     onHappened(payload)
   );
   listen(SIGN_ASK, () => show({}));
-  liveStream.listen(({ type, area }) => {
+  liveStream.listen(({ type, area, conversationId }) => {
+    if (type === "conversation.changed" && conversationId && current) {
+      showMessages(conversationId).catch(() => undefined);
+    }
     if (type === "account.changed" && area === "screen_control") {
       followSession();
     }

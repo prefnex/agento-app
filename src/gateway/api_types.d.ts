@@ -3638,6 +3638,8 @@ export interface components {
             expiresAt: string;
             action: components["schemas"]["DeviceAction"];
             view: components["schemas"]["ScreenView"] | null;
+            /** @description What the assistant sees and why it does this, for the user who watches. */
+            note?: string;
         };
         /** @description Coordinates are pixels of `view`. */
         DeviceAction: {
@@ -3691,6 +3693,10 @@ export interface components {
             /** @constant */
             type: "wait";
             seconds: number;
+        } | {
+            /** @constant */
+            type: "open_app";
+            name: string;
         };
         DeviceCommandResult: {
             /**
@@ -3703,6 +3709,8 @@ export interface components {
              *     paused until the device resumes it.
              */
             reason?: string;
+            /** @description The program in front, as the system names it. */
+            window?: string;
             /** @description How many screens the device has. */
             screens?: number;
             /** @description The screen after the command, or the area a `zoom` asked for. */

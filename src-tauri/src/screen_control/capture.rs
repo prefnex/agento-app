@@ -7,6 +7,9 @@ use image::{
     RgbImage,
 };
 
+/// Some providers of models count a picture by its bytes. From about 100 KB on, a model
+/// then pointed hundreds of pixels beside its target, and took three times as long.
+const GOOD_BYTES: usize = 58_000;
 /// The server takes 900,000 characters of Base64, a third more than the bytes.
 const MOST_BYTES: usize = 640_000;
 
@@ -20,16 +23,21 @@ pub fn encode(picture: RgbImage, (width, height): (u32, u32)) -> Result<Vec<u8>>
     } else {
         imageops::resize(&picture, width, height, FilterType::Triangle)
     };
-    for quality in [80, 60, 35] {
-        let mut bytes = Vec::new();
+    let mut bytes = Vec::new();
+    for quality in [75, 45, 25] {
+        bytes.clear();
         JpegEncoder::new_with_quality(&mut bytes, quality)
             .encode_image(&sized)
             .map_err(|_| FAILED)?;
-        if bytes.len() <= MOST_BYTES {
+        if bytes.len() <= GOOD_BYTES {
             return Ok(bytes);
         }
     }
-    Err("picture_too_big")
+    if bytes.len() <= MOST_BYTES {
+        Ok(bytes)
+    } else {
+        Err("picture_too_big")
+    }
 }
 
 fn number(mut screens: Vec<(bool, Screen)>) -> Vec<Screen> {
@@ -49,8 +57,11 @@ mod system {
     use x11rb::{
         connection::Connection,
         protocol::{
+            composite::ConnectionExt as _,
             randr::ConnectionExt as _,
-            xproto::{ConnectionExt as _, ImageFormat, ImageOrder},
+            xproto::{
+                AtomEnum, ConnectionExt as _, ImageFormat, ImageOrder, MapState, WindowClass,
+            },
         },
         rust_connection::RustConnection,
     };
@@ -118,6 +129,228 @@ mod system {
             .collect();
         RgbImage::from_raw(screen.width, screen.height, colors).ok_or(FAILED)
     }
+
+    /// Left, top, width and height on the desktop.
+    type Place = (i32, i32, i32, i32);
+
+    fn shared(a: Place, b: Place) -> Option<Place> {
+        let (left, top) = (a.0.max(b.0), a.1.max(b.1));
+        let width = (a.0 + a.2).min(b.0 + b.2) - left;
+        let height = (a.1 + a.3).min(b.1 + b.3) - top;
+        (width > 0 && height > 0).then_some((left, top, width, height))
+    }
+
+    fn place(connection: &RustConnection, window: u32) -> Option<Place> {
+        let at = connection.get_geometry(window).ok()?.reply().ok()?;
+        let border = 2 * i32::from(at.border_width);
+        Some((
+            at.x.into(),
+            at.y.into(),
+            i32::from(at.width) + border,
+            i32::from(at.height) + border,
+        ))
+    }
+
+    /// The window manager's frame around a window, or the window itself.
+    fn frame(connection: &RustConnection, root: u32, mut window: u32) -> Option<u32> {
+        loop {
+            let parent = connection.query_tree(window).ok()?.reply().ok()?.parent;
+            if parent == root {
+                return Some(window);
+            }
+            if parent == 0 {
+                return None;
+            }
+            window = parent;
+        }
+    }
+
+    /// The screen as it would be without these windows, which stay on it: a desktop that
+    /// composites keeps what every window shows, also where another one covers it. An error
+    /// when this one doesn't.
+    pub fn capture_without(screen: &Screen, windows: &[u32]) -> Result<RgbImage> {
+        let (connection, root) = connect()?;
+        let frames: Vec<u32> = windows
+            .iter()
+            .filter_map(|window| frame(&connection, root, *window))
+            .collect();
+        let whole = (
+            screen.x,
+            screen.y,
+            screen.width as i32,
+            screen.height as i32,
+        );
+        let holes: Vec<Place> = frames
+            .iter()
+            .filter_map(|frame| shared(place(&connection, *frame)?, whole))
+            .collect();
+        let mut picture = capture(screen)?;
+        if holes.is_empty() {
+            return Ok(picture);
+        }
+        let ask = |_| FAILED;
+        let compositor = connection
+            .intern_atom(false, b"_NET_WM_CM_S0")
+            .map_err(ask)?
+            .reply()
+            .map_err(|_| FAILED)?
+            .atom;
+        let owner = connection
+            .get_selection_owner(compositor)
+            .map_err(ask)?
+            .reply()
+            .map_err(|_| FAILED)?
+            .owner;
+        if owner == 0 {
+            return Err(FAILED);
+        }
+        connection
+            .composite_query_version(0, 4)
+            .map_err(ask)?
+            .reply()
+            .map_err(|_| FAILED)?;
+        // Where the desktop draws the result, with the windows still in it.
+        let overlay = connection
+            .composite_get_overlay_window(root)
+            .map_err(ask)?
+            .reply()
+            .map_err(|_| FAILED)?
+            .overlay_win;
+        let _ = connection.composite_release_overlay_window(root);
+        // From the lowest to the highest.
+        let below: Vec<(u32, Place)> = connection
+            .query_tree(root)
+            .map_err(ask)?
+            .reply()
+            .map_err(|_| FAILED)?
+            .children
+            .into_iter()
+            .filter(|window| !frames.contains(window) && *window != overlay)
+            .filter(|window| {
+                connection
+                    .get_window_attributes(*window)
+                    .ok()
+                    .and_then(|asked| asked.reply().ok())
+                    .is_some_and(|its| {
+                        its.map_state == MapState::VIEWABLE
+                            && its.class == WindowClass::INPUT_OUTPUT
+                    })
+            })
+            .filter_map(|window| Some((window, place(&connection, window)?)))
+            .collect();
+        for hole in holes {
+            fill(&connection, &mut picture, screen, hole, &below)?;
+        }
+        Ok(picture)
+    }
+
+    fn fill(
+        connection: &RustConnection,
+        picture: &mut RgbImage,
+        screen: &Screen,
+        hole: Place,
+        below: &[(u32, Place)],
+    ) -> Result<()> {
+        // What no window covers is black.
+        for y in hole.1..hole.1 + hole.3 {
+            for x in hole.0..hole.0 + hole.2 {
+                picture
+                    .get_pixel_mut((x - screen.x) as u32, (y - screen.y) as u32)
+                    .0 = [0; 3];
+            }
+        }
+        for (window, at) in below {
+            let Some(part) = shared(*at, hole) else {
+                continue;
+            };
+            // A window that fills the screen may be drawn without the compositor.
+            let (depth, data) = pixels(connection, *window, *at, part).ok_or(FAILED)?;
+            for (index, pixel) in data.chunks_exact(4).enumerate() {
+                let (x, y) = (
+                    part.0 + index as i32 % part.2,
+                    part.1 + index as i32 / part.2,
+                );
+                // Colors are multiplied by the alpha already.
+                let alpha = if depth == 32 {
+                    u16::from(pixel[3])
+                } else {
+                    255
+                };
+                let under = picture.get_pixel_mut((x - screen.x) as u32, (y - screen.y) as u32);
+                for (color, new) in under.0.iter_mut().zip([pixel[2], pixel[1], pixel[0]]) {
+                    let left = u16::from(*color) * (255 - alpha) / 255;
+                    *color = (u16::from(new) + left).min(255) as u8;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn pixels(
+        connection: &RustConnection,
+        window: u32,
+        at: Place,
+        part: Place,
+    ) -> Option<(u8, Vec<u8>)> {
+        let pixmap = connection.generate_id().ok()?;
+        connection
+            .composite_name_window_pixmap(window, pixmap)
+            .ok()?
+            .check()
+            .ok()?;
+        let image = connection
+            .get_image(
+                ImageFormat::Z_PIXMAP,
+                pixmap,
+                (part.0 - at.0) as i16,
+                (part.1 - at.1) as i16,
+                part.2 as u16,
+                part.3 as u16,
+                u32::MAX,
+            )
+            .ok()
+            .and_then(|asked| asked.reply().ok());
+        let _ = connection.free_pixmap(pixmap);
+        let image = image?;
+        let is_known = matches!(image.depth, 24 | 32)
+            && image.data.len() == part.2 as usize * part.3 as usize * 4;
+        is_known.then_some((image.depth, image.data))
+    }
+
+    /// The title and the program of the window in front.
+    pub fn front_window() -> Option<String> {
+        let (connection, root) = connect().ok()?;
+        let atom = |name: &[u8]| {
+            let asked = connection.intern_atom(false, name).ok()?;
+            Some(asked.reply().ok()?.atom)
+        };
+        let read = |window: u32, name: u32| {
+            let asked = connection
+                .get_property(false, window, name, AtomEnum::ANY, 0, 256)
+                .ok()?;
+            asked.reply().ok()
+        };
+        let window = read(root, atom(b"_NET_ACTIVE_WINDOW")?)?
+            .value32()?
+            .next()?;
+        if window == 0 {
+            return None;
+        }
+        let title = read(window, atom(b"_NET_WM_NAME")?)
+            .map(|name| String::from_utf8_lossy(&name.value).into_owned())
+            .unwrap_or_default();
+        let class = read(window, AtomEnum::WM_CLASS.into())
+            .map(|class| {
+                String::from_utf8_lossy(&class.value)
+                    .trim_end_matches('\0')
+                    .rsplit('\0')
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .unwrap_or_default();
+        Some(format!("{title} ({class})"))
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -162,9 +395,38 @@ mod system {
         let picture = monitor.capture_image().map_err(|_| FAILED)?;
         Ok(DynamicImage::ImageRgba8(picture).into_rgb8())
     }
+
+    #[cfg(target_os = "windows")]
+    pub fn front_window() -> Option<String> {
+        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+        let mut title = [0_u16; 200];
+        let length = unsafe { GetWindowTextW(GetForegroundWindow(), &mut title) };
+        let title = title.get(..usize::try_from(length).ok()?)?;
+        Some(String::from_utf16_lossy(title))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn front_window() -> Option<String> {
+        None
+    }
 }
 
+#[cfg(target_os = "linux")]
+pub use system::capture_without;
 pub use system::{capture, screens};
+
+const LONGEST_NAME: usize = 200;
+
+/// What the system calls the window in front: a model takes one program for another in a
+/// picture, and not in a name. It goes where the picture goes, and is kept nowhere.
+pub fn front_window() -> Option<String> {
+    let name: String = system::front_window()?
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(LONGEST_NAME)
+        .collect();
+    (!name.trim().is_empty()).then_some(name)
+}
 
 #[cfg(test)]
 mod tests {

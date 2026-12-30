@@ -7,15 +7,15 @@ type Point = (i32, i32);
 
 /// Between two points. Faster than any screen draws.
 pub const STEP: Duration = Duration::from_millis(8);
-const SHORTEST: f64 = 120.0;
-const LONGEST: f64 = 900.0;
+const SHORTEST: f64 = 80.0;
+const LONGEST: f64 = 420.0;
 /// How far the way bends, of its length, and in pixels at most.
 const BEND: f64 = 0.07;
 const MOST_BEND: f64 = 45.0;
 
 /// In milliseconds. A longer way takes longer, but not as much longer (Fitts's law).
 fn time(distance: f64) -> f64 {
-    (90.0 * (1.0 + distance / 6.0).log2()).clamp(SHORTEST, LONGEST)
+    (46.0 * (1.0 + distance / 6.0).log2()).clamp(SHORTEST, LONGEST)
 }
 
 /// Every point on the way, the target last. Empty when it is there already.

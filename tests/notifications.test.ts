@@ -29,7 +29,8 @@ vi.mock("@/live/stream", () => ({
 }));
 
 import { session } from "@/gateway/session";
-import { plainText, startNotifications } from "@/live/notifications";
+import { startNotifications } from "@/live/notifications";
+import { plainText } from "@/live/plain_text";
 
 const at = (minute: number) => `2026-12-30T10:0${minute}:00.000Z`;
 

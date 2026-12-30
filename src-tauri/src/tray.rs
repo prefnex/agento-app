@@ -4,12 +4,19 @@
 //! right click opens the system's own menu, which is there on every desktop. macOS has
 //! the menu for both, as its other apps do.
 
-use std::sync::Mutex;
+use std::{
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+    thread::sleep,
+    time::{Duration, Instant},
+};
 
 use tauri::{
     menu::{IconMenuItem, Menu, NativeIcon, PredefinedMenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, State, Window, WindowEvent, Wry,
+    AppHandle, Emitter, Manager, Runtime, State, Window, WindowEvent, Wry,
 };
 
 const MAIN: &str = "main";
@@ -17,6 +24,9 @@ const MAIN: &str = "main";
 const OPEN: &str = "tray:go";
 /// Tells the main window whether anybody can see it.
 const SHOWN: &str = "window:shown";
+const LONGEST_MINIMIZING: Duration = Duration::from_secs(1);
+/// Until the desktop has drawn what was behind it.
+const REDRAWN: Duration = Duration::from_millis(400);
 
 struct Items {
     open: IconMenuItem<Wry>,
@@ -27,6 +37,8 @@ struct Items {
 #[derive(Default)]
 pub struct Tray {
     items: Mutex<Option<Items>>,
+    /// Minimized by `step_aside`, and not back yet.
+    is_aside: AtomicBool,
     #[cfg(target_os = "linux")]
     last_place: Mutex<Option<tauri::PhysicalPosition<i32>>>,
     #[cfg(not(target_os = "macos"))]
@@ -54,6 +66,26 @@ pub fn show_window(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
+/// Gives the screen to the program the assistant is about to use, which this window would
+/// cover, and keep the keyboard from. Says whether it was in the way.
+pub fn step_aside<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Some(window) = app.get_webview_window(MAIN) else {
+        return false;
+    };
+    let is_away = || !window.is_visible().unwrap_or(true) || window.is_minimized().unwrap_or(false);
+    if is_away() || window.minimize().is_err() {
+        return false;
+    }
+    let start = Instant::now();
+    while !is_away() && start.elapsed() < LONGEST_MINIMIZING {
+        sleep(Duration::from_millis(20));
+    }
+    sleep(REDRAWN);
+    app.state::<Tray>().is_aside.store(true, Ordering::Relaxed);
+    let _ = app.emit_to(MAIN, SHOWN, false);
+    true
+}
+
 pub fn go(app: &AppHandle, to: Option<&str>) {
     show_window(app);
     if let Some(to) = to {
@@ -71,6 +103,12 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             }
             let _ = window.hide();
             let _ = window.emit_to(MAIN, SHOWN, false);
+        }
+        (MAIN, WindowEvent::Focused(true)) => {
+            let tray = window.state::<Tray>();
+            if tray.is_aside.swap(false, Ordering::Relaxed) {
+                let _ = window.emit_to(MAIN, SHOWN, true);
+            }
         }
         #[cfg(not(target_os = "macos"))]
         (panel::LABEL, WindowEvent::Focused(false)) => panel::hide(window.app_handle()),

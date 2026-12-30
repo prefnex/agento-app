@@ -5,7 +5,7 @@
 use std::{fs, path::Path, sync::Mutex};
 
 use keyring::{Entry, Error as KeyError};
-use rusqlite::{params, Connection, ErrorCode, OptionalExtension};
+use rusqlite::{params, Connection, ErrorCode};
 use tauri::{AppHandle, Manager, Runtime};
 
 const FILE: &str = "agento.db";
@@ -75,7 +75,10 @@ fn open(file: &Path, key: &str) -> Result<Connection, Failure> {
     }
 }
 
+#[cfg(test)]
 fn get(database: &Connection, name: &str) -> rusqlite::Result<Option<String>> {
+    use rusqlite::OptionalExtension;
+
     database
         .query_row("SELECT value FROM kept WHERE name = ?1", [name], |row| {
             row.get(0)
@@ -119,10 +122,6 @@ fn with<R: Runtime, T>(
     work(database)
         .inspect_err(|error| eprintln!("Could not use the local database: {error}"))
         .ok()
-}
-
-pub fn read<R: Runtime>(app: &AppHandle<R>, name: &str) -> Option<String> {
-    with(app, |database| get(database, name)).flatten()
 }
 
 pub fn keep<R: Runtime>(app: &AppHandle<R>, name: &str, value: &str) {

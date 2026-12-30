@@ -3691,6 +3691,10 @@ export interface components {
             /** @constant */
             type: "wait";
             seconds: number;
+        } | {
+            /** @constant */
+            type: "open_app";
+            name: string;
         };
         DeviceCommandResult: {
             /**

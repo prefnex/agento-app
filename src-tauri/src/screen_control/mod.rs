@@ -1,6 +1,7 @@
 //! Screen control on this device (P026, T306): carries out one command of a session and
 //! answers with a picture. Only the app's own window can ask for it (DC-43).
 
+mod apps;
 mod capture;
 mod guard;
 mod input;
@@ -12,6 +13,7 @@ mod view;
 #[cfg(target_os = "linux")]
 mod x11_text;
 
+use crate::tray;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use guard::Guard;
 use image::RgbImage;
@@ -30,6 +32,8 @@ use view::{Screen, View};
 
 /// What a click opened is drawn by then, most of the time.
 const BEFORE_PICTURE: Duration = Duration::from_millis(600);
+/// A program's first window takes longer.
+const OPENING: Duration = Duration::from_secs(3);
 const LONGEST_WAIT: f64 = 10.0;
 const LONGEST_TEXT: usize = 2000;
 
@@ -102,6 +106,10 @@ enum Action {
     Wait {
         seconds: f64,
     },
+    #[serde(rename = "open_app")]
+    OpenApp {
+        name: String,
+    },
 }
 
 #[derive(Serialize)]
@@ -142,6 +150,7 @@ enum Plan {
     Zoom(Screen, (u32, u32, u32, u32)),
     Wait(Screen, Duration),
     Use(Screen, Input),
+    Open(Screen, String),
 }
 
 fn plan(action: Action, view: Option<View>, screens: &[Screen]) -> Result<Plan, &'static str> {
@@ -152,6 +161,10 @@ fn plan(action: Action, view: Option<View>, screens: &[Screen]) -> Result<Plan, 
         let found = screens.iter().find(|each| each.number == number);
         return Ok(Plan::Look(*found.unwrap_or(&main)));
     }
+    if let Action::OpenApp { name } = action {
+        let shown = view.and_then(|view| screens.iter().find(|each| each.number == view.screen));
+        return Ok(Plan::Open(*shown.unwrap_or(&main), name));
+    }
 
     // The rest belongs to the picture the model saw: the same screen, in the same size.
     let seen = view.ok_or("no_picture_yet")?;
@@ -161,7 +174,7 @@ fn plan(action: Action, view: Option<View>, screens: &[Screen]) -> Result<Plan, 
         .ok_or("screen_changed")?;
     let point = |x, y| screen.point(x, y).ok_or("outside_the_screen");
     let input = match action {
-        Action::Screenshot { .. } => unreachable!("answered above"),
+        Action::Screenshot { .. } | Action::OpenApp { .. } => unreachable!("answered above"),
         Action::Zoom {
             x,
             y,
@@ -354,6 +367,18 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
         return refuse(reason);
     }
 
+    // The user asks from Agento's own window, so it is what covers the screen at first, and
+    // again after an approval in it.
+    let was_in_the_way = tray::step_aside(app);
+    if was_in_the_way
+        && !matches!(
+            command.action,
+            Action::Screenshot { .. } | Action::OpenApp { .. }
+        )
+    {
+        return refuse("screen_changed");
+    }
+
     let screens = match capture::screens() {
         Ok(screens) => screens,
         Err(reason) => return refuse(reason),
@@ -365,6 +390,15 @@ fn carry_out<R: Runtime>(app: &AppHandle<R>, command: Command) -> Outcome {
         Ok(Plan::Wait(screen, time)) => {
             if let Err(reason) = hands.wait(time) {
                 return refuse(reason);
+            }
+            whole(app, &screen)
+        }
+        Ok(Plan::Open(screen, name)) => {
+            if let Err(reason) = apps::open(app, &name) {
+                return refuse(reason);
+            }
+            if let Err(reason) = hands.wait(OPENING) {
+                return Outcome::without_picture("failed", reason);
             }
             whole(app, &screen)
         }

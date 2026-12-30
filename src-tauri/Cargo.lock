@@ -32,6 +32,7 @@ dependencies = [
  "base64 0.22.1",
  "enigo",
  "getrandom 0.4.4",
+ "gtk",
  "image",
  "keyring",
  "notify-rust",

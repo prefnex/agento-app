@@ -3,6 +3,7 @@ import type { Schema } from "@/gateway/contract";
 import { session } from "@/gateway/session";
 import {
   openPermissions,
+  readDevice,
   readSupport,
   setEnabledHere,
 } from "@/platform/screen_control";
@@ -34,19 +35,26 @@ let told = "";
 
 /**
  * Tells the server what the system allows now, so the assistant never
- * promises more. Sent once per sign-in and after each change. A server from
+ * promises more, and what this computer is (P026 SCN-06). Sent once per sign-in and after each change. A server from
  * before screen control has no place for it.
  */
 export async function reportScreenControlSupport(): Promise<void> {
   const { token } = session;
-  const support = token ? await readSupport() : null;
-  const report = `${token} ${support}`;
+  if (!token) {
+    return;
+  }
+  // Without its details it is still a device that can be controlled.
+  const [support, system] = await Promise.all([
+    readSupport(),
+    readDevice().catch(() => null),
+  ]);
+  const report = `${token} ${support} ${JSON.stringify(system)}`;
   if (!support || told === report) {
     return;
   }
   try {
     await request("PUT", "/settings/security/screen-control", {
-      body: { support },
+      body: { support, ...(system ? { system } : {}) },
     });
     told = report;
   } catch {

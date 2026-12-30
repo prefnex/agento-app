@@ -2962,8 +2962,8 @@ export interface components {
         };
         /**
          * @description A live view of the item the message is about. `type` is one of `approval`,
-         *     `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`
-         *     and `feed_item`; show an unknown one as a plain card. `status` is `null`
+         *     `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`,
+         *     `screen_control_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
          *     when the item is gone.
          */
         Card: {
@@ -3715,6 +3715,23 @@ export interface components {
                 /** @description Base64. */
                 data: string;
             };
+        };
+        /**
+         * @description The computer the app runs on, for the assistant to know. Each text is one line of 80
+         *     characters at most. Never the computer's or the user's name, files or programs.
+         */
+        DeviceSystem: {
+            os: string;
+            version?: string;
+            kernel?: string;
+            arch?: string;
+            desktop?: string;
+            displayServer?: string;
+            cpu?: string;
+            cores?: number;
+            memoryGb?: number;
+            diskGb?: number;
+            language?: string;
         };
         /** @enum {string} */
         ScreenControlSupport: "ready" | "permission_required" | "unsupported";
@@ -7252,6 +7269,7 @@ export interface operations {
                 "application/json": {
                     enabled?: boolean;
                     support: components["schemas"]["ScreenControlSupport"];
+                    system?: components["schemas"]["DeviceSystem"];
                 };
             };
         };

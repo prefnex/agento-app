@@ -154,6 +154,18 @@ test("the assistant's files open, and MEMORY saves only what changed", async () 
   expect(calls).toContain("POST /memories/changes");
 });
 
+test("the welcome and its draft are answered where the API expects them", async () => {
+  answer("POST /settings/assistant/welcome", 204);
+  answer("POST /settings/assistant/welcome/drafts/d1", 204);
+  await visit("POST", "/assistant/welcome", { data: { choice: "writing" } });
+  await visit("POST", "/assistant/welcome/drafts/d1", {
+    data: { soul: "a", style: "b" },
+  });
+
+  expect(calls).toContain("POST /settings/assistant/welcome");
+  expect(calls).toContain("POST /settings/assistant/welcome/drafts/d1");
+});
+
 test("a refused field shows beside its input", async () => {
   answer("POST /spaces", 422, {
     errors: [{ code: "VALIDATION", field: "name", message: "Name it" }],

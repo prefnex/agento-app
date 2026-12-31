@@ -309,6 +309,11 @@ const MEMORY: Action[] = [
     "POST /assistant/files/:kind/versions/:id/restore",
     "POST /settings/assistant/documents/{kind}/versions/{id}/restore"
   ),
+  same("POST /assistant/welcome", "POST /settings/assistant/welcome"),
+  same(
+    "POST /assistant/welcome/drafts/:id",
+    "POST /settings/assistant/welcome/drafts/{id}"
+  ),
   same("PATCH /memory/auto-memory", "PATCH /memories/auto"),
   same(
     "PATCH /memory/pending/:id/confirm",

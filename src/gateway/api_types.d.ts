@@ -2610,6 +2610,53 @@ export interface paths {
         patch: operations["updateAssistantSettings"];
         trace?: never;
     };
+    "/settings/assistant/welcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * How the user wants to begin with the assistant
+         * @description `writing` and `about` send a message in the main conversation for the user, and the
+         *     assistant answers it. `voice` sends nothing: open a voice conversation there after it.
+         *     `work` closes the welcome. Can be called again later to begin anew.
+         *     Errors: `E_VALIDATION_ERROR`, and those of sending a message.
+         */
+        post: operations["answerWelcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/assistant/welcome/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the first SOUL and STYLE
+         * @description `id` is that of a `welcome_draft` card. The texts are the card's, with what the user
+         *     changed in them. Errors: `WELCOME_DRAFT_NOT_FOUND`, `ASSISTANT_DOCUMENT_NOT_ALLOWED`
+         *     and `E_VALIDATION_ERROR`.
+         */
+        post: operations["saveWelcomeDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/assistant/documents": {
         parameters: {
             query?: never;
@@ -3104,7 +3151,7 @@ export interface components {
         /**
          * @description A live view of the item the message is about. `type` is one of `approval`,
          *     `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`,
-         *     `screen_control_offer`, `computer_work_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
+         *     `screen_control_offer`, `computer_work_offer`, `welcome_draft` and `feed_item`; show an unknown one as a plain card. `status` is `null`
          *     when the item is gone.
          */
         Card: {
@@ -3118,7 +3165,10 @@ export interface components {
             amountMinor: number | null;
             currency: string | null;
             title: string | null;
-            /** @description `forget_confirm`: what will be erased. */
+            /**
+             * @description `forget_confirm`: what will be erased. `welcome_draft`: the texts of `soul` and `style`,
+             *     to save while `status` is `pending`.
+             */
             items?: {
                 kind: string;
                 label: string;
@@ -3188,6 +3238,12 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string | null;
             }[];
+            welcome: {
+                /** @description The user has not chosen how to begin. Show the welcome in an empty main conversation. */
+                isWaiting: boolean;
+                /** @description False when the admin closed the documents. Offer only `about` and `work`. */
+                canMeet: boolean;
+            };
         };
         LiveMessage: {
             channel: string;
@@ -7758,6 +7814,62 @@ export interface operations {
                     personalityPresetId?: string | null;
                     stylePresetId?: string | null;
                     customDescription?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    answerWelcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    choice: "writing" | "voice" | "about" | "work";
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    saveWelcomeDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    soul: string;
+                    style: string;
                 };
             };
         };

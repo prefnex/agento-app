@@ -72,6 +72,7 @@ const SIDEBAR = [
   "pendingApprovalsCount",
   "memorySummary",
   "assistantDocuments",
+  "welcome",
 ] as const;
 
 /** FGT-05: what is forgotten with each memory, by its id. */

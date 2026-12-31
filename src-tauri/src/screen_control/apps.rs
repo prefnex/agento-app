@@ -39,6 +39,14 @@ fn is_short_for(asked: &[String], name: &[String]) -> bool {
     })
 }
 
+/// What `open` did. A window that was there needs no time to load.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Opened {
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Front,
+    Started,
+}
+
 /// How well a name fits what was asked for. 0 when it doesn't.
 fn fit(asked: &str, name: &str) -> u8 {
     let (asked, name) = (words(asked), words(name));
@@ -83,8 +91,9 @@ fn pick(asked: &str, programs: &[Vec<String>]) -> Result<usize, &'static str> {
 
 #[cfg(target_os = "linux")]
 pub mod system {
-    use super::{pick, NOT_OPENED};
-    use gtk::{gio, prelude::*};
+    use super::{pick, Opened, NOT_OPENED};
+    use crate::screen_control::capture;
+    use gtk::{gio, glib, prelude::*};
     use std::path::Path;
 
     /// Ours alone, for the web view.
@@ -93,7 +102,7 @@ pub mod system {
         "WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS",
     ];
 
-    pub fn open(asked: &str, file: Option<&Path>) -> Result<(), &'static str> {
+    pub fn open(asked: &str, file: Option<&Path>) -> Result<Opened, &'static str> {
         let programs: Vec<gio::AppInfo> = gio::AppInfo::all()
             .into_iter()
             .filter(|program| program.should_show())
@@ -118,27 +127,55 @@ pub mod system {
                 .collect()
             })
             .collect();
+        let at = pick(asked, &names)?;
+        // Many programs answer a second start with a second, empty window.
+        if file.is_none() && capture::bring_to_front(&window_names(&programs[at])) == Some(true) {
+            return Ok(Opened::Front);
+        }
         let files: Vec<gio::File> = file.map(gio::File::for_path).into_iter().collect();
         let context = gio::AppLaunchContext::new();
         for name in NOT_FOR_OTHERS {
             context.unsetenv(name);
         }
-        programs[pick(asked, &names)?]
+        programs[at]
             .launch(&files, Some(&context))
+            .map(|()| Opened::Started)
             .map_err(|_| NOT_OPENED)
+    }
+
+    /// The names its windows carry: the one it declares, or else what it is called by.
+    fn window_names(program: &gio::AppInfo) -> Vec<String> {
+        let id = program.id().map(|id| id.replace(".desktop", ""));
+        let declared = program
+            .id()
+            .and_then(|id| {
+                let entry = glib::KeyFile::new();
+                let path = format!("applications/{id}");
+                entry
+                    .load_from_data_dirs(path, glib::KeyFileFlags::NONE)
+                    .ok()?;
+                entry.string("Desktop Entry", "StartupWMClass").ok()
+            })
+            .map(|class| class.to_string());
+        let file = program
+            .executable()
+            .and_then(|file| Some(file.file_name()?.to_string_lossy().into_owned()))
+            // The starters of others: every such program would match.
+            .filter(|file| !["env", "sh", "bash", "flatpak", "snap", "ll-cli"].contains(&&**file));
+        [declared, id, file].into_iter().flatten().collect()
     }
 }
 
 #[cfg(target_os = "macos")]
 mod system {
-    use super::{pick, NOT_OPENED};
+    use super::{pick, Opened, NOT_OPENED};
     use std::{
         fs,
         path::{Path, PathBuf},
         process::Command,
     };
 
-    pub fn open(asked: &str, file: Option<&Path>) -> Result<(), &'static str> {
+    pub fn open(asked: &str, file: Option<&Path>) -> Result<Opened, &'static str> {
         let home = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Applications"));
         let folders = [
             "/Applications",
@@ -170,14 +207,14 @@ mod system {
             .args(file)
             .status();
         done.is_ok_and(|status| status.success())
-            .then_some(())
+            .then_some(Opened::Started)
             .ok_or(NOT_OPENED)
     }
 }
 
 #[cfg(target_os = "windows")]
 mod system {
-    use super::{pick, NOT_OPENED};
+    use super::{pick, Opened, NOT_OPENED};
     use serde::Deserialize;
     use std::{os::windows::process::CommandExt, path::Path, process::Command};
 
@@ -195,7 +232,7 @@ mod system {
         id: String,
     }
 
-    pub fn open(asked: &str, file: Option<&Path>) -> Result<(), &'static str> {
+    pub fn open(asked: &str, file: Option<&Path>) -> Result<Opened, &'static str> {
         // The Start menu starts a program with nothing.
         if file.is_some() {
             return Err("file_not_supported");
@@ -215,7 +252,7 @@ mod system {
         Command::new("explorer.exe")
             .arg(format!("shell:AppsFolder\\{}", program.id))
             .spawn()
-            .map(|_| ())
+            .map(|_| Opened::Started)
             .map_err(|_| NOT_OPENED)
     }
 }
@@ -225,7 +262,7 @@ pub fn open<R: Runtime>(
     app: &AppHandle<R>,
     name: &str,
     file: Option<PathBuf>,
-) -> Result<(), &'static str> {
+) -> Result<Opened, &'static str> {
     if !cfg!(target_os = "linux") {
         return system::open(name, file.as_deref());
     }

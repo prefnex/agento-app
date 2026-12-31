@@ -482,7 +482,7 @@ fn do_work<R: Runtime>(
             }
         }
         Ok(work::Done::Open(name, file)) => match apps::open(app, &name, file) {
-            Ok(()) => Outcome {
+            Ok(_) => Outcome {
                 text: Some(format!("The system was told to open {name}.")),
                 ..done
             },
@@ -542,10 +542,15 @@ fn use_screen<R: Runtime>(
         }
         Ok(Plan::Open(screen, name)) => {
             let before = capture::front_window();
-            if let Err(reason) = apps::open(app, &name, None) {
-                return refuse(reason);
-            }
-            if let Err(reason) = wait_for_window(hands, before.as_deref()) {
+            let opened = match apps::open(app, &name, None) {
+                Ok(opened) => opened,
+                Err(reason) => return refuse(reason),
+            };
+            let shown = match opened {
+                apps::Opened::Front => hands.wait(AFTER_OPENING),
+                apps::Opened::Started => wait_for_window(hands, before.as_deref()),
+            };
+            if let Err(reason) = shown {
                 return Outcome::without_picture("failed", reason);
             }
             whole(app, &screen)

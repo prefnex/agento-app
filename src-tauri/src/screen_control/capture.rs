@@ -60,7 +60,8 @@ mod system {
             composite::ConnectionExt as _,
             randr::ConnectionExt as _,
             xproto::{
-                AtomEnum, ConnectionExt as _, ImageFormat, ImageOrder, MapState, WindowClass,
+                AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, ImageFormat,
+                ImageOrder, MapState, WindowClass,
             },
         },
         rust_connection::RustConnection,
@@ -351,6 +352,54 @@ mod system {
             .unwrap_or_default();
         Some(format!("{title} ({class})"))
     }
+
+    /// Asks the desktop for the last used window of a program with one of these names, as
+    /// its dock would. False when it has none open.
+    pub fn bring_to_front(names: &[String]) -> Option<bool> {
+        let (connection, root) = connect().ok()?;
+        let atom = |name: &[u8]| {
+            let asked = connection.intern_atom(false, name).ok()?;
+            Some(asked.reply().ok()?.atom)
+        };
+        let read = |window: u32, name: u32| {
+            let asked = connection
+                .get_property(false, window, name, AtomEnum::ANY, 0, 1024)
+                .ok()?;
+            asked.reply().ok()
+        };
+        // The one on top comes last.
+        let windows: Vec<u32> = read(root, atom(b"_NET_CLIENT_LIST_STACKING")?)?
+            .value32()?
+            .collect();
+        let is_its_own = |window: &u32| {
+            read(*window, AtomEnum::WM_CLASS.into()).is_some_and(|class| {
+                String::from_utf8_lossy(&class.value)
+                    .split('\0')
+                    .filter(|part| !part.is_empty())
+                    .any(|part| names.iter().any(|name| name.eq_ignore_ascii_case(part)))
+            })
+        };
+        let Some(window) = windows.into_iter().rev().find(is_its_own) else {
+            return Some(false);
+        };
+        // 2: asked for by a tool the user works with, so it is not held back.
+        let message = ClientMessageEvent::new(
+            32,
+            window,
+            atom(b"_NET_ACTIVE_WINDOW")?,
+            [2, x11rb::CURRENT_TIME, 0, 0, 0],
+        );
+        connection
+            .send_event(
+                false,
+                root,
+                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                message,
+            )
+            .ok()?;
+        connection.flush().ok()?;
+        Some(true)
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -412,7 +461,7 @@ mod system {
 }
 
 #[cfg(target_os = "linux")]
-pub use system::capture_without;
+pub use system::{bring_to_front, capture_without};
 pub use system::{capture, screens};
 
 const LONGEST_NAME: usize = 200;
@@ -457,5 +506,24 @@ mod tests {
         let numbered = number(vec![(false, at(-10)), (true, at(0)), (false, at(10))]);
         let order: Vec<_> = numbered.iter().map(|each| (each.number, each.x)).collect();
         assert_eq!(order, [(1, 0), (2, -10), (3, 10)]);
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod window_tests {
+    /// Needs a desktop, with windows of these two classes open: see K116.
+    #[test]
+    #[ignore = "needs a desktop and moves its windows"]
+    fn a_program_comes_back_to_the_front_by_its_name() {
+        let name = std::env::var("AGENTO_TEST_WINDOW").unwrap();
+        assert_eq!(
+            super::bring_to_front(&["no-such-program".into()]),
+            Some(false)
+        );
+        assert_eq!(super::bring_to_front(&[name.to_uppercase()]), Some(true));
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(super::front_window()
+            .unwrap()
+            .ends_with(&format!("({name})")));
     }
 }

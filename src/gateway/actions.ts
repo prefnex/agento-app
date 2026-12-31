@@ -296,6 +296,19 @@ const WORK: Action[] = [
 ];
 
 const MEMORY: Action[] = [
+  // The whole file is "memory" here, and a list of changes in the API.
+  action("PUT /assistant/files/memory", async ({ data }) => {
+    await request("POST", "/memories/changes", { body: data });
+    return;
+  }),
+  same(
+    "PUT /assistant/files/:kind",
+    "PUT /settings/assistant/documents/{kind}"
+  ),
+  same(
+    "POST /assistant/files/:kind/versions/:id/restore",
+    "POST /settings/assistant/documents/{kind}/versions/{id}/restore"
+  ),
   same("PATCH /memory/auto-memory", "PATCH /memories/auto"),
   same(
     "PATCH /memory/pending/:id/confirm",

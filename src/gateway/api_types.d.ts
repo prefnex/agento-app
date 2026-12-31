@@ -350,6 +350,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{id}/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A ticket that opens one live voice conversation
+         * @description Connect to the WebSocket `/voice/live` of the same instance right away and
+         *     send `{ "type": "start", "ticket" }` first. The README says the rest.
+         *
+         *     Errors: `CONVERSATION_NOT_FOUND` (404, also when `canSend` is false),
+         *     `VOICE_REFUSED` (403) with a `reason`: `not_set_up`, `already_open`, or why
+         *     the voice allowance ended, and `E_TOO_MANY_REQUESTS`.
+         */
+        post: operations["createVoiceTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations/{id}/files": {
         parameters: {
             query?: never;
@@ -1083,6 +1110,28 @@ export interface paths {
         get: operations["listMemories"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memories/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the lines edited in MEMORY
+         * @description Send only what the user touched: a memory that is in none of the lists stays
+         *     as it is. A removed memory is forgotten together with what was learned with it.
+         *     Errors: `E_VALIDATION_ERROR`.
+         */
+        post: operations["saveMemoryDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2553,8 +2602,99 @@ export interface paths {
          * Change how the assistant behaves
          * @description Errors: `INVALID_ASSISTANT_PRESET`, `CUSTOM_DESCRIPTION_NOT_ALLOWED`,
          *     `CUSTOM_DESCRIPTION_TOO_LONG` and `E_VALIDATION_ERROR`.
+         *
+         *     A new `personalityPresetId` starts the SOUL document again from that
+         *     preset. A new `stylePresetId` or `customDescription` does the same to
+         *     STYLE. The text before it stays among the versions.
          */
         patch: operations["updateAssistantSettings"];
+        trace?: never;
+    };
+    "/settings/assistant/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The assistant's SOUL and STYLE
+         * @description Markdown the assistant follows in every reply. `author` is `default`
+         *     while the text is still made from the chosen presets.
+         */
+        get: operations["listAssistantDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/assistant/documents/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["parameters"]["AssistantDocumentKind"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the text of a document
+         * @description In effect from the next message. The text before it becomes a version.
+         *     Errors: `ASSISTANT_DOCUMENT_NOT_ALLOWED` and `E_VALIDATION_ERROR`.
+         */
+        put: operations["saveAssistantDocument"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/assistant/documents/{kind}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["parameters"]["AssistantDocumentKind"];
+            };
+            cookie?: never;
+        };
+        /** The older texts of a document, newest first */
+        get: operations["listAssistantDocumentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/assistant/documents/{kind}/versions/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["parameters"]["AssistantDocumentKind"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring an older text back
+         * @description The text it replaces becomes a version. Errors:
+         *     `ASSISTANT_DOCUMENT_VERSION_NOT_FOUND` and `ASSISTANT_DOCUMENT_NOT_ALLOWED`.
+         */
+        post: operations["restoreAssistantDocumentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/settings/appearance": {
@@ -3038,6 +3178,16 @@ export interface components {
                     createdAt: string;
                 } | null;
             };
+            /** @description The first line of SOUL and of STYLE. Empty when they could not be read. */
+            assistantDocuments: {
+                /** @enum {unknown} */
+                kind: "soul" | "style";
+                excerpt: string;
+                /** @enum {unknown} */
+                author: "user" | "assistant" | "default";
+                /** Format: date-time */
+                updatedAt: string | null;
+            }[];
         };
         LiveMessage: {
             channel: string;
@@ -3909,6 +4059,30 @@ export interface components {
             allowCustomDescription: boolean;
             maxCustomDescriptionLength: number;
         };
+        AssistantDocuments: {
+            documents: {
+                /** @enum {string} */
+                kind: "soul" | "style";
+                content: string;
+                /** @enum {string} */
+                author: "user" | "assistant" | "default";
+                /** Format: date-time */
+                updatedAt: string | null;
+            }[];
+            canEdit: boolean;
+            maxLength: number;
+        };
+        AssistantDocumentVersions: {
+            versions: {
+                /** Format: uuid */
+                id: string;
+                content: string;
+                /** @enum {string} */
+                author: "user" | "assistant" | "default";
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
         AppearanceSettings: {
             appearance: {
                 /** @enum {unknown} */
@@ -4046,6 +4220,7 @@ export interface components {
     };
     parameters: {
         Id: string;
+        AssistantDocumentKind: "soul" | "style";
     };
     requestBodies: {
         LiveSubscription: {
@@ -4491,6 +4666,8 @@ export interface operations {
                             conversation: components["schemas"]["Conversation"];
                             /** @description False for a channel conversation, which is read-only here. */
                             canSend: boolean;
+                            /** @description False when this instance has no voice conversations. */
+                            voiceAvailable: boolean;
                             messages: components["schemas"]["Message"][];
                             /** @description `null` when there is nothing older. */
                             nextCursor: {
@@ -4527,6 +4704,36 @@ export interface operations {
         };
         responses: {
             202: components["responses"]["MessageAccepted"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createVoiceTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description Works once. Never put it in an address. */
+                            ticket: string;
+                            expiresInSeconds: number;
+                        };
+                    };
+                };
+            };
             401: components["responses"]["Unauthorized"];
             default: components["responses"]["Error"];
         };
@@ -5438,6 +5645,42 @@ export interface operations {
                         data: components["schemas"]["MemoryScreen"];
                     };
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    saveMemoryDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    added: {
+                        /** @enum {unknown} */
+                        type: "preference" | "fact" | "commitment" | "person";
+                        content: string;
+                    }[];
+                    changed: {
+                        /** Format: uuid */
+                        id: string;
+                        content: string;
+                    }[];
+                    removed: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             default: components["responses"]["Error"];
@@ -7520,6 +7763,108 @@ export interface operations {
         };
         responses: {
             /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listAssistantDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AssistantDocuments"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    saveAssistantDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["parameters"]["AssistantDocumentKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description At most `maxLength` characters */
+                    content: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listAssistantDocumentVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["parameters"]["AssistantDocumentKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AssistantDocumentVersions"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreAssistantDocumentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["parameters"]["AssistantDocumentKind"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
             204: {
                 headers: {
                     [name: string]: unknown;

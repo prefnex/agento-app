@@ -71,7 +71,15 @@ const SIDEBAR = [
   "recentActivity",
   "pendingApprovalsCount",
   "memorySummary",
+  "assistantDocuments",
 ] as const;
+
+/** FGT-05: what is forgotten with each memory, by its id. */
+function derivedById({ derived }: Schema<"MemoryScreen">) {
+  return Object.fromEntries(
+    derived.map(({ memoryId, memories }) => [memoryId, memories])
+  );
+}
 
 /** PRV-08: the open conversation, with the list and the side panel beside it. */
 function chatPage(
@@ -283,6 +291,34 @@ const PAGES: PageRoute[] = [
     }),
   },
 
+  // The assistant's files
+  {
+    pattern: "/assistant/files/:file",
+    load: ({ params }) => {
+      const documents = "/settings/assistant/documents";
+      const memory = reader("/memories");
+      return {
+        component: "assistant/files",
+        messages: ["assistant"],
+        props: {
+          file: () => params.file,
+          ...props(reader(documents), ["documents", "canEdit", "maxLength"]),
+          versions: async () =>
+            params.file === "memory"
+              ? []
+              : (
+                  await request<Schema<"AssistantDocumentVersions">>(
+                    "GET",
+                    `${documents}/${params.file}/versions`
+                  )
+                ).versions,
+          ...props(memory, ["memories"]),
+          derivedByMemoryId: async () => derivedById(await memory()),
+        },
+      };
+    },
+  },
+
   // Memory
   {
     pattern: "/memory",
@@ -295,13 +331,7 @@ const PAGES: PageRoute[] = [
         props: {
           ...props(memory, ["memories", "autoMemory"]),
           pendingMemories: async () => (await memory()).pending,
-          derivedByMemoryId: async () =>
-            Object.fromEntries(
-              (await memory()).derived.map(({ memoryId, memories }) => [
-                memoryId,
-                memories,
-              ])
-            ),
+          derivedByMemoryId: async () => derivedById(await memory()),
           selectedType: () => filter.type,
           search: () => filter.q,
         },

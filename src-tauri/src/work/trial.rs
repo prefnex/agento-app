@@ -62,7 +62,7 @@ fn carries_out_what_it_reads() {
                 }),
             ),
             Ok(Done::Open(name, file)) => match apps::system::open(&name, file.as_deref()) {
-                Ok(()) => with(
+                Ok(_) => with(
                     done,
                     "text",
                     json!(format!("The system was told to open {name}.")),

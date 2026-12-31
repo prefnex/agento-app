@@ -37,6 +37,8 @@ const ONLY_ON_THE_SITE = new Set([
   "GET /vault/download-all/:token",
   "GET /settings/security/vault-key/export",
   "GET /settings/privacy/export/download",
+  // The app does not offer the voice conversation yet (K128).
+  "POST /chats/:id/voice",
   // No screen of the site calls these.
   "POST /privacy/forget/everything",
   "GET /approvals/:id",
@@ -124,6 +126,32 @@ test("a change is saved, then the page is read again", async () => {
   expect(calls.indexOf("POST /spaces")).toBeLessThan(
     calls.indexOf("GET /spaces")
   );
+});
+
+test("the assistant's files open, and MEMORY saves only what changed", async () => {
+  answer("GET /settings/assistant/documents", 200, {
+    data: { documents: [], canEdit: true, maxLength: 8000 },
+  });
+  answer("GET /memories", 200, {
+    data: {
+      memories: [{ id: "a" }],
+      derived: [{ memoryId: "a", memories: [{ id: "b" }] }],
+    },
+  });
+  answer("POST /memories/changes", 204);
+  window.history.replaceState(null, "", "/assistant/files/memory");
+  const page = await visit("PUT", "/assistant/files/memory", {
+    data: { added: [], changed: [], removed: ["a"] },
+  });
+
+  expect(page.component).toBe("assistant/files");
+  expect(page.props).toMatchObject({
+    file: "memory",
+    memories: [{ id: "a" }],
+    derivedByMemoryId: { a: [{ id: "b" }] },
+    versions: [],
+  });
+  expect(calls).toContain("POST /memories/changes");
 });
 
 test("a refused field shows beside its input", async () => {

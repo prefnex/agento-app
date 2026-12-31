@@ -51,18 +51,27 @@ export default function AssistantAvatar({
   preset,
   size = 'md',
   status = 'idle',
+  talking = false,
+  hasHat = true,
+  gaze,
   label,
   className,
 }: {
   preset: string | AvatarPreset
   size?: AssistantAvatarSize | number
   status?: AssistantStatusState
+  /** His mouth opens as far as `--voice-level` (0 to 1) of an element around him. */
+  talking?: boolean
+  hasHat?: boolean
+  /** How far his eyes turn, on the 100 wide face. */
+  gaze?: { x: number; y: number }
   label?: string
   className?: string
 }) {
   const chosen = parseAvatarPreset(preset)
   const palette = avatarPalettes[chosen.color]
-  const { headwear, eyewear, cloth } = characterLook(chosen)
+  const { headwear: chosenHat, eyewear, cloth } = characterLook(chosen)
+  const headwear = hasHat ? chosenHat : null
   const hat = useRecoloredImage(headwear?.src ?? null, headwear?.cloth && cloth ? { cloth } : null)
   const clipId = useId()
   const px = typeof size === 'number' ? size : sizePx[size]
@@ -112,18 +121,34 @@ export default function AssistantAvatar({
                 strokeLinecap="round"
               />
             ) : (
-              <g className="agav-eyes" fill={characterInk.flat}>
-                <ellipse cx="37.5" cy="54" rx="4.2" ry="6.6" />
-                <ellipse cx="62.5" cy="54" rx="4.2" ry="6.6" />
+              <g
+                className="ease-spring transition-transform duration-500 motion-reduce:transition-none"
+                style={gaze && { transform: `translate(${gaze.x}px, ${gaze.y}px)` }}
+              >
+                <g className="agav-eyes" fill={characterInk.flat}>
+                  <ellipse cx="37.5" cy="54" rx="4.2" ry="6.6" />
+                  <ellipse cx="62.5" cy="54" rx="4.2" ry="6.6" />
+                </g>
               </g>
             )}
-            <path
-              d="M45 65.5q5 4.6 10 0"
-              fill="none"
-              stroke={characterInk.flat}
-              strokeWidth="2.8"
-              strokeLinecap="round"
-            />
+            {talking ? (
+              <ellipse
+                className="agav-mouth"
+                cx="50"
+                cy="67.5"
+                rx="5"
+                ry="5.5"
+                fill={characterInk.flat}
+              />
+            ) : (
+              <path
+                d="M45 65.5q5 4.6 10 0"
+                fill="none"
+                stroke={characterInk.flat}
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+            )}
           </svg>
           {[eyewear?.src, hat].map(
             (src) =>

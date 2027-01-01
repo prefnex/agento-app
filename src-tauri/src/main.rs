@@ -11,6 +11,7 @@ mod work;
 
 use tauri::{
     plugin::{Builder as PluginBuilder, TauriPlugin},
+    webview::{PermissionKind, PermissionResponse},
     Manager, RunEvent, Runtime, Url,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -74,6 +75,12 @@ fn main() {
         .manage(tray::Tray::default())
         .manage(screen_control::Control::default())
         .on_window_event(tray::on_window_event)
+        // The app asks for it only when the user presses the voice button. The
+        // system still asks for its own permission where it has one.
+        .on_permission_request(|webview, kind| match kind {
+            PermissionKind::Microphone if webview.label() == "main" => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
         .invoke_handler(tauri::generate_handler![
             token::read_token,
             token::write_token,

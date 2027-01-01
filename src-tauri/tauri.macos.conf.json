@@ -1,4 +1,13 @@
 {
+  "bundle": {
+    "macOS": {
+      "entitlements": "Entitlements.plist",
+      "files": {
+        "Resources/ar.lproj/InfoPlist.strings": "macos/ar.lproj/InfoPlist.strings",
+        "Resources/en.lproj/InfoPlist.strings": "macos/en.lproj/InfoPlist.strings"
+      }
+    }
+  },
   "app": {
     "windows": [
       {

@@ -32,6 +32,17 @@ export default defineConfig(({ mode }) => ({
     // While developing, the screens call the API through here. The server
     // sees no browser origin, the same as from a tool like curl.
     proxy: {
+      "/voice/live": {
+        target: serverUrl(mode),
+        changeOrigin: true,
+        ws: true,
+        // A voice conversation opens only for an origin the server knows.
+        configure: (proxy) => {
+          proxy.on("proxyReqWs", (request) =>
+            request.setHeader("origin", serverUrl(mode))
+          );
+        },
+      },
       "/api/": {
         target: serverUrl(mode),
         changeOrigin: true,
@@ -56,6 +67,10 @@ export default defineConfig(({ mode }) => ({
       { find: "@", replacement: src(".") },
       // What the screens of the site import (see scripts/sync_site.mjs).
       { find: "~/lib/passkey", replacement: src("overrides/passkey.ts") },
+      {
+        find: "~/lib/voice_ticket",
+        replacement: src("overrides/voice_ticket.ts"),
+      },
       {
         find: "~/lib/screen_control",
         replacement: src("overrides/screen_control.ts"),

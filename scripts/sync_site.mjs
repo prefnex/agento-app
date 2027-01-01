@@ -41,6 +41,7 @@ const SITE_ONLY = [
   "inertia/layouts/public.tsx",
   "inertia/lib/passkey.ts",
   "inertia/lib/screen_control.ts",
+  "inertia/lib/voice_ticket.ts",
 ];
 
 const COPIES = [

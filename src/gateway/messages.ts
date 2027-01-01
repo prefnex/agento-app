@@ -39,7 +39,12 @@ async function readLocale(locale: Locale): Promise<Messages> {
       }
     })
   );
-  flatten(APP_MESSAGES[locale], "app", messages);
+  const { insteadOfSite, ...own } = APP_MESSAGES[locale];
+  flatten(own, "app", messages);
+  // Texts of the site that speak of the browser.
+  for (const [name, texts] of Object.entries(insteadOfSite)) {
+    flatten(texts as Nested, name, messages);
+  }
   return messages;
 }
 

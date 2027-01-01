@@ -10,6 +10,10 @@ export function restWhileHidden(): void {
   if (!isTauri()) {
     return;
   }
+  // Nobody sees that the microphone is open: a voice conversation ends, as it
+  // does on the site when its page is left. Stepping aside for a screen control
+  // session does not end it.
+  listen("window:closed", () => window.dispatchEvent(new Event("pagehide")));
   const { dataset } = document.documentElement;
   let chosen: string | undefined;
   listen<boolean>("window:shown", ({ payload: isShown }) => {

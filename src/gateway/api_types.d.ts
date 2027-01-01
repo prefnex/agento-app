@@ -292,7 +292,8 @@ export interface paths {
         /** Every conversation, the main one first, then channels, then side chats */
         get: operations["listConversations"];
         put?: never;
-        post?: never;
+        /** Start a side chat, or open the one that is still empty */
+        post: operations["startConversation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4666,6 +4667,33 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["ConversationSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** Format: uuid */
+                            conversationId: string;
+                        };
                     };
                 };
             };

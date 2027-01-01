@@ -168,6 +168,13 @@ const SIGN_IN: Action[] = [
 ];
 
 const CHATS: Action[] = [
+  action("POST /chats", async () => {
+    const { conversationId } = await request<{ conversationId: string }>(
+      "POST",
+      "/conversations"
+    );
+    return { to: `/chats/${conversationId}` };
+  }),
   action("POST /chats/:id/messages", async ({ data, params }) => {
     await sendOnce(`${params.id} ${data.text}`, (clientMessageId) =>
       request("POST", `/conversations/${params.id}/messages`, {

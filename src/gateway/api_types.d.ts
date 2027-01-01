@@ -3182,6 +3182,26 @@ export interface components {
                 value: string;
                 editable: boolean;
             }[];
+            /** @description `approval`: what it is about, as the service names it, and how it ended. */
+            approval?: {
+                preview: components["schemas"]["ApprovalPreview"] | null;
+                reversible: boolean;
+                /** Format: date-time */
+                expiresAt: string | null;
+                /** Format: date-time */
+                decidedAt: string | null;
+                /** @enum {unknown} */
+                decidedVia: "dashboard" | "channel" | null;
+                decidedChannel: string | null;
+                /**
+                 * @description What came of it. `null` before an approval, or when there is nothing to follow.
+                 *     `unknown`: it ran, and the service did not confirm it.
+                 * @enum {unknown}
+                 */
+                outcome: "working" | "done" | "failed" | "unknown" | "not_done" | null;
+                /** @description It is approved and has not started, so `withdraw` still stops it. */
+                canWithdraw: boolean;
+            };
             /** Format: date-time */
             nextFireAt?: string | null;
             recurrence?: string | null;
@@ -3193,6 +3213,28 @@ export interface components {
             occurrenceAt?: string | null;
             /** @description `reminder`: `self` or `third_party`. */
             kind?: string | null;
+        };
+        /** @description Read when the approval was asked. Only what the service answered is here. */
+        ApprovalPreview: {
+            account?: string | null;
+            /** @description The Facebook Page. */
+            place?: string | null;
+            subject?: {
+                /** @enum {unknown} */
+                kind: "file" | "email" | "event" | "post" | "page";
+                title: string | null;
+                from?: string | null;
+                start?: string | null;
+                end?: string | null;
+                /** @description In bytes. */
+                size?: number | null;
+            };
+            /** @description The events already at that time. */
+            overlaps?: {
+                title: string | null;
+                start: string;
+                end: string;
+            }[];
         };
         ChatSidebar: {
             upcomingReminders: {

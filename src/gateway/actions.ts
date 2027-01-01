@@ -209,6 +209,7 @@ const CHATS: Action[] = [
 
 const WORK: Action[] = [
   same("POST /approvals/:id/decide", "POST /approvals/{id}/decide"),
+  same("POST /approvals/:id/withdraw", "POST /approvals/{id}/withdraw"),
   same("POST /tasks/goals", "POST /goals", "tasks.goals.saved"),
   same("PATCH /tasks/goals/:id", "PATCH /goals/{id}", "tasks.goals.saved"),
   same(

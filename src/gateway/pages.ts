@@ -113,6 +113,11 @@ function chatPage(
       conversation: async () =>
         id ? (await conversation()).conversation : null,
       canSend: async () => (id ? (await conversation()).canSend : false),
+      // No button where the system's web view has no microphone to give.
+      voiceAvailable: async () =>
+        id !== null &&
+        "mediaDevices" in navigator &&
+        Boolean((await conversation()).voiceAvailable),
       history: async () => (id ? history() : null),
       olderHistory: async () => (before.beforeId ? history() : null),
       ...props(reader("/conversations/sidebar"), [...SIDEBAR]),

@@ -24,6 +24,8 @@ const MAIN: &str = "main";
 const OPEN: &str = "tray:go";
 /// Tells the main window whether anybody can see it.
 const SHOWN: &str = "window:shown";
+/// Tells the main window that the user closed it to the tray.
+const CLOSED: &str = "window:closed";
 const LONGEST_MINIMIZING: Duration = Duration::from_secs(1);
 /// Until the desktop has drawn what was behind it.
 const REDRAWN: Duration = Duration::from_millis(400);
@@ -103,6 +105,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             }
             let _ = window.hide();
             let _ = window.emit_to(MAIN, SHOWN, false);
+            let _ = window.emit_to(MAIN, CLOSED, ());
         }
         (MAIN, WindowEvent::Focused(true)) => {
             let tray = window.state::<Tray>();

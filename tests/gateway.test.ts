@@ -37,7 +37,7 @@ const ONLY_ON_THE_SITE = new Set([
   "GET /vault/download-all/:token",
   "GET /settings/security/vault-key/export",
   "GET /settings/privacy/export/download",
-  // The app does not offer the voice conversation yet (K128).
+  // Its answer is a ticket, not a page (overrides/voice_ticket.ts).
   "POST /chats/:id/voice",
   // No screen of the site calls these.
   "POST /privacy/forget/everything",
@@ -164,6 +164,40 @@ test("the welcome and its draft are answered where the API expects them", async 
 
   expect(calls).toContain("POST /settings/assistant/welcome");
   expect(calls).toContain("POST /settings/assistant/welcome/drafts/d1");
+});
+
+test("a voice conversation opens with the token, on the server's own address", async () => {
+  const { openVoiceTicket } = await import("@/overrides/voice_ticket");
+  answer("POST /conversations/c1/voice", 200, { data: { ticket: "once" } });
+  expect(await openVoiceTicket("c1")).toEqual({
+    address: "wss://agento.example.com/voice/live",
+    ticket: "once",
+  });
+
+  answer("POST /conversations/c1/voice", 403, {
+    errors: [{ code: "VOICE_REFUSED", message: "Already open" }],
+  });
+  await expect(openVoiceTicket("c1")).rejects.toMatchObject({
+    userMessage: "Already open",
+  });
+});
+
+test("the voice button is there only with a microphone to give", async () => {
+  answer("GET /conversations/c1/messages", 200, {
+    data: { conversation: { id: "c1" }, messages: [], voiceAvailable: true },
+  });
+  answer("GET /conversations", 200, { data: [] });
+  answer("GET /conversations/sidebar", 200, { data: {} });
+  const isOffered = async () =>
+    (await visit("GET", "/chats/c1")).props.voiceAvailable;
+
+  vi.stubGlobal("navigator", { mediaDevices: {} });
+  expect(await isOffered()).toBe(true);
+  // So it waits for the page itself, not its outline.
+  forgetShared();
+  forgetAll();
+  vi.stubGlobal("navigator", {});
+  expect(await isOffered()).toBe(false);
 });
 
 test("a refused field shows beside its input", async () => {

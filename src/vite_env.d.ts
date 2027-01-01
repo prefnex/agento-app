@@ -6,6 +6,12 @@ interface ImportMetaEnv {
 
 // The site's screens are checked in the core, with the server's own types.
 declare module "~/app";
+declare module "~/lib/post_json" {
+  export class PostJsonError extends Error {
+    readonly userMessage: string | null;
+    constructor(status: number, userMessage: string | null);
+  }
+}
 declare module "~/components/ui/button" {
   import type { ComponentProps } from "react";
   export function Button(

@@ -99,5 +99,14 @@
       "ended": "The work on your computer has ended",
       "endedHint": "The summary is in the chat."
     }
+  },
+  "insteadOfSite": {
+    "conversations": {
+      "voice": {
+        "ended": {
+          "mic_blocked": "Agento can't use the microphone. Allow it in your system's privacy settings, then try again."
+        }
+      }
+    }
   }
 }

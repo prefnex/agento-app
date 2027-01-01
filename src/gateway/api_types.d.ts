@@ -4102,7 +4102,10 @@ export interface components {
                 stylePresetId: string | null;
                 customDescription: string;
                 avatarPreset: string;
+                voice: string | null;
             };
+            /** @description The voices to choose from. Empty when there is no choice. */
+            voices: string[];
             personalityPresets: {
                 /** Format: uuid */
                 id: string;
@@ -7842,6 +7845,8 @@ export interface operations {
                     personalityPresetId?: string | null;
                     stylePresetId?: string | null;
                     customDescription?: string | null;
+                    /** @description One of `voices`. Null is the default voice. */
+                    voice?: string | null;
                 };
             };
         };

@@ -10,6 +10,7 @@ use super::{motion, touch::Hands};
 
 /// A window that appears under the mouse needs a moment before the click.
 const BEFORE_CLICK: Duration = Duration::from_millis(60);
+const FOLLOW_EVERY: u32 = 2;
 const BETWEEN_SCROLLS: Duration = Duration::from_millis(30);
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -139,12 +140,18 @@ fn done<T>(result: InputResult<T>) -> Result<T, &'static str> {
 fn go(enigo: &mut Enigo, to: Point, reins: &Reins) -> Result<(), &'static str> {
     let from = done(enigo.location())?;
     let start = Instant::now();
-    for (point, at) in motion::path(from, to).into_iter().zip(1..) {
+    let path = motion::path(from, to);
+    let last = path.len();
+    for (point, at) in path.into_iter().zip(1..) {
         reins
             .hands
             .wait((motion::STEP * at).saturating_sub(start.elapsed()))?;
         done(enigo.move_mouse(point.0, point.1, Coordinate::Abs))?;
-        (reins.follow)(point);
+        // A window moves once in a frame. Asked for more, the desktop falls behind, and the
+        // drawn pointer trails after the mouse.
+        if at as usize == last || at % FOLLOW_EVERY == 0 {
+            (reins.follow)(point);
+        }
     }
     Ok(())
 }

@@ -5,6 +5,8 @@ pub mod apps;
 mod capture;
 pub mod guard;
 mod input;
+#[cfg(target_os = "linux")]
+mod menu;
 mod motion;
 pub mod sign;
 pub mod support;
@@ -139,6 +141,7 @@ enum Action {
     #[serde(rename = "open_app")]
     OpenApp {
         name: String,
+        window: Option<String>,
     },
 }
 
@@ -166,6 +169,9 @@ pub struct Outcome {
     sandboxed: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<String>,
+    /// The titles to choose from, when the program has several windows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    windows: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     screens: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -181,6 +187,7 @@ impl Outcome {
             folder: None,
             sandboxed: None,
             window: None,
+            windows: None,
             screens: None,
             image: None,
         }
@@ -193,7 +200,7 @@ enum Plan {
     Zoom(Screen, (u32, u32, u32, u32)),
     Wait(Screen, Duration),
     Use(Screen, Input),
-    Open(Screen, String),
+    Open(Screen, apps::Asked),
 }
 
 fn plan(action: Action, view: Option<View>, screens: &[Screen]) -> Result<Plan, &'static str> {
@@ -204,9 +211,15 @@ fn plan(action: Action, view: Option<View>, screens: &[Screen]) -> Result<Plan, 
         let found = screens.iter().find(|each| each.number == number);
         return Ok(Plan::Look(*found.unwrap_or(&main)));
     }
-    if let Action::OpenApp { name } = action {
+    if let Action::OpenApp { name, window } = action {
         let shown = view.and_then(|view| screens.iter().find(|each| each.number == view.screen));
-        return Ok(Plan::Open(*shown.unwrap_or(&main), name));
+        let asked = apps::Asked {
+            name,
+            window,
+            is_watched: true,
+            file: None,
+        };
+        return Ok(Plan::Open(*shown.unwrap_or(&main), asked));
     }
 
     // The rest belongs to the picture the model saw: the same screen, in the same size.
@@ -409,6 +422,42 @@ fn use_input<R: Runtime>(
     }
 }
 
+fn wait_for_hands<R: Runtime>(app: &AppHandle<R>, hands: &Hands) -> Result<(), &'static str> {
+    match hands.wait_until_still()? {
+        None => Ok(()),
+        Some(event) => {
+            sign::on_hands(app, event);
+            Err(hands.check().err().unwrap_or("app_error"))
+        }
+    }
+}
+
+/// From the system's menu, as a person would and the user can follow. By the system itself
+/// where there is no menu this app knows.
+fn open<R: Runtime>(
+    app: &AppHandle<R>,
+    hands: &Hands,
+    asked: apps::Asked,
+) -> Result<apps::Opened, &'static str> {
+    let opened = apps::open(app, asked.clone())?;
+    #[cfg(target_os = "linux")]
+    if let apps::Opened::InMenu(name) = &opened {
+        if menu::start(name, hands)? {
+            return Ok(apps::Opened::Started);
+        }
+    }
+    match opened {
+        apps::Opened::InMenu(_) => apps::open(
+            app,
+            apps::Asked {
+                is_watched: false,
+                ..asked
+            },
+        ),
+        opened => Ok(opened),
+    }
+}
+
 /// Until another window is in front. The one asked for can be there already.
 fn wait_for_window(hands: &Hands, before: Option<&str>) -> Result<(), &'static str> {
     let start = Instant::now();
@@ -481,13 +530,20 @@ fn do_work<R: Runtime>(
                 ..done
             }
         }
-        Ok(work::Done::Open(name, file)) => match apps::open(app, &name, file) {
-            Ok(_) => Outcome {
-                text: Some(format!("The system was told to open {name}.")),
-                ..done
-            },
-            Err(reason) => refuse(reason),
-        },
+        Ok(work::Done::Open(name, file)) => {
+            let asked = apps::Asked {
+                name: name.clone(),
+                file,
+                ..apps::Asked::default()
+            };
+            match apps::open(app, asked) {
+                Ok(_) => Outcome {
+                    text: Some(format!("The system was told to open {name}.")),
+                    ..done
+                },
+                Err(reason) => refuse(reason),
+            }
+        }
         Err(work::Failure { reason, text }) => Outcome {
             text,
             ..Outcome::without_picture("failed", reason)
@@ -540,15 +596,21 @@ fn use_screen<R: Runtime>(
             }
             whole(app, &screen)
         }
-        Ok(Plan::Open(screen, name)) => {
+        Ok(Plan::Open(screen, asked)) => {
+            if let Err(reason) = wait_for_hands(app, hands) {
+                return refuse(reason);
+            }
             let before = capture::front_window();
-            let opened = match apps::open(app, &name, None) {
-                Ok(opened) => opened,
+            let shown = match open(app, hands, asked) {
+                Ok(apps::Opened::Several(windows)) => {
+                    return Outcome {
+                        windows: Some(windows),
+                        ..refuse("several_windows")
+                    }
+                }
+                Ok(apps::Opened::Front) => hands.wait(AFTER_OPENING),
+                Ok(_) => wait_for_window(hands, before.as_deref()),
                 Err(reason) => return refuse(reason),
-            };
-            let shown = match opened {
-                apps::Opened::Front => hands.wait(AFTER_OPENING),
-                apps::Opened::Started => wait_for_window(hands, before.as_deref()),
             };
             if let Err(reason) = shown {
                 return Outcome::without_picture("failed", reason);
@@ -556,13 +618,8 @@ fn use_screen<R: Runtime>(
             whole(app, &screen)
         }
         Ok(Plan::Use(screen, input)) => {
-            match hands.wait_until_still() {
-                Ok(None) => {}
-                Ok(Some(event)) => {
-                    sign::on_hands(app, event);
-                    return refuse(hands.check().err().unwrap_or("app_error"));
-                }
-                Err(reason) => return refuse(reason),
+            if let Err(reason) = wait_for_hands(app, hands) {
+                return refuse(reason);
             }
             sign::make_way(app, &input, &screen);
             if OwnWindows::of(app).refuse(&input) {

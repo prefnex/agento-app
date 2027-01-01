@@ -40,11 +40,43 @@ fn is_short_for(asked: &[String], name: &[String]) -> bool {
 }
 
 /// What `open` did. A window that was there needs no time to load.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum Opened {
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Front,
     Started,
+    /// Nothing: it has these windows, and only the user knows which one is meant.
+    Several(Vec<String>),
+    /// Nothing: it is not open, and this is its name in the system's menu.
+    InMenu(String),
+}
+
+#[derive(Clone, Debug, Default)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct Asked {
+    pub name: String,
+    pub file: Option<PathBuf>,
+    /// A part of the title of the window that is meant.
+    pub window: Option<String>,
+    /// Someone watches: don't choose between windows, and leave starting to the menu.
+    pub is_watched: bool,
+}
+
+/// The one window that is meant. `None` when that is not clear.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn meant(asked: Option<&str>, titles: &[String]) -> Option<usize> {
+    if titles.len() == 1 {
+        return Some(0);
+    }
+    let asked = asked?.trim().to_lowercase();
+    let only = |fits: &dyn Fn(&str) -> bool| {
+        let mut found = (0..titles.len()).filter(|at| fits(&titles[*at].trim().to_lowercase()));
+        found.next().filter(|_| found.next().is_none())
+    };
+    if asked.is_empty() {
+        return None;
+    }
+    only(&|title| title == asked).or_else(|| only(&|title| title.contains(&asked)))
 }
 
 /// How well a name fits what was asked for. 0 when it doesn't.
@@ -91,10 +123,9 @@ fn pick(asked: &str, programs: &[Vec<String>]) -> Result<usize, &'static str> {
 
 #[cfg(target_os = "linux")]
 pub mod system {
-    use super::{pick, Opened, NOT_OPENED};
+    use super::{meant, pick, Asked, Opened, NOT_OPENED};
     use crate::screen_control::capture;
     use gtk::{gio, glib, prelude::*};
-    use std::path::Path;
 
     /// Ours alone, for the web view.
     const NOT_FOR_OTHERS: [&str; 2] = [
@@ -102,7 +133,7 @@ pub mod system {
         "WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS",
     ];
 
-    pub fn open(asked: &str, file: Option<&Path>) -> Result<Opened, &'static str> {
+    pub fn open(asked: &Asked) -> Result<Opened, &'static str> {
         let programs: Vec<gio::AppInfo> = gio::AppInfo::all()
             .into_iter()
             .filter(|program| program.should_show())
@@ -127,12 +158,27 @@ pub mod system {
                 .collect()
             })
             .collect();
-        let at = pick(asked, &names)?;
+        let at = pick(&asked.name, &names)?;
         // Many programs answer a second start with a second, empty window.
-        if file.is_none() && capture::bring_to_front(&window_names(&programs[at])) == Some(true) {
-            return Ok(Opened::Front);
+        if asked.file.is_none() {
+            // The last used one comes first.
+            let windows = capture::windows_of(&window_names(&programs[at])).unwrap_or_default();
+            let titles: Vec<String> = windows.iter().map(|(_, title)| title.clone()).collect();
+            let chosen = match meant(asked.window.as_deref(), &titles) {
+                None if asked.is_watched && !titles.is_empty() => {
+                    return Ok(Opened::Several(titles));
+                }
+                chosen => chosen.unwrap_or(0),
+            };
+            if let Some((window, _)) = windows.get(chosen) {
+                capture::bring_to_front(*window).ok_or(NOT_OPENED)?;
+                return Ok(Opened::Front);
+            }
+            if asked.is_watched {
+                return Ok(Opened::InMenu(programs[at].display_name().to_string()));
+            }
         }
-        let files: Vec<gio::File> = file.map(gio::File::for_path).into_iter().collect();
+        let files: Vec<gio::File> = asked.file.iter().map(gio::File::for_path).collect();
         let context = gio::AppLaunchContext::new();
         for name in NOT_FOR_OTHERS {
             context.unsetenv(name);
@@ -168,14 +214,10 @@ pub mod system {
 
 #[cfg(target_os = "macos")]
 mod system {
-    use super::{pick, Opened, NOT_OPENED};
-    use std::{
-        fs,
-        path::{Path, PathBuf},
-        process::Command,
-    };
+    use super::{pick, Asked, Opened, NOT_OPENED};
+    use std::{fs, path::PathBuf, process::Command};
 
-    pub fn open(asked: &str, file: Option<&Path>) -> Result<Opened, &'static str> {
+    pub fn open(asked: &Asked) -> Result<Opened, &'static str> {
         let home = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Applications"));
         let folders = [
             "/Applications",
@@ -203,8 +245,8 @@ mod system {
             .collect();
         let done = Command::new("open")
             .arg("-a")
-            .arg(&programs[pick(asked, &names)?])
-            .args(file)
+            .arg(&programs[pick(&asked.name, &names)?])
+            .args(&asked.file)
             .status();
         done.is_ok_and(|status| status.success())
             .then_some(Opened::Started)
@@ -214,9 +256,9 @@ mod system {
 
 #[cfg(target_os = "windows")]
 mod system {
-    use super::{pick, Opened, NOT_OPENED};
+    use super::{pick, Asked, Opened, NOT_OPENED};
     use serde::Deserialize;
-    use std::{os::windows::process::CommandExt, path::Path, process::Command};
+    use std::{os::windows::process::CommandExt, process::Command};
 
     const NO_WINDOW: u32 = 0x0800_0000;
     /// What the Start menu lists, with the apps of the store. Nothing from the server is in
@@ -232,9 +274,9 @@ mod system {
         id: String,
     }
 
-    pub fn open(asked: &str, file: Option<&Path>) -> Result<Opened, &'static str> {
+    pub fn open(asked: &Asked) -> Result<Opened, &'static str> {
         // The Start menu starts a program with nothing.
-        if file.is_some() {
+        if asked.file.is_some() {
             return Err("file_not_supported");
         }
         let listed = Command::new("powershell")
@@ -248,7 +290,7 @@ mod system {
             .iter()
             .map(|program| vec![program.name.clone()])
             .collect();
-        let program = &programs[pick(asked, &names)?];
+        let program = &programs[pick(&asked.name, &names)?];
         Command::new("explorer.exe")
             .arg(format!("shell:AppsFolder\\{}", program.id))
             .spawn()
@@ -258,19 +300,14 @@ mod system {
 }
 
 /// Nothing was opened when this fails.
-pub fn open<R: Runtime>(
-    app: &AppHandle<R>,
-    name: &str,
-    file: Option<PathBuf>,
-) -> Result<Opened, &'static str> {
+pub fn open<R: Runtime>(app: &AppHandle<R>, asked: Asked) -> Result<Opened, &'static str> {
     if !cfg!(target_os = "linux") {
-        return system::open(name, file.as_deref());
+        return system::open(&asked);
     }
     // GTK's own thread.
     let (tell, told) = std::sync::mpsc::channel();
-    let name = name.to_owned();
     app.run_on_main_thread(move || {
-        let _ = tell.send(system::open(&name, file.as_deref()));
+        let _ = tell.send(system::open(&asked));
     })
     .map_err(|_| NOT_OPENED)?;
     told.recv().map_err(|_| NOT_OPENED)?
@@ -279,6 +316,34 @@ pub fn open<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Needs a desktop with two windows of this program, and brings none to the front.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs a desktop with two windows of a program"]
+    fn several_windows_are_given_back() {
+        let asked = Asked {
+            name: std::env::var("AGENTO_TEST_PROGRAM").unwrap(),
+            is_watched: true,
+            ..Asked::default()
+        };
+        let opened = system::open(&asked);
+        println!("{opened:?}");
+        assert!(matches!(opened, Ok(Opened::Several(titles)) if titles.len() > 1));
+    }
+
+    #[test]
+    fn one_of_several_windows_is_never_guessed() {
+        let titles = ["api - Code", "site - Code", "site - Code (2)"].map(str::to_owned);
+        assert_eq!(meant(None, &titles[..1]), Some(0));
+        assert_eq!(meant(None, &titles), None);
+        assert_eq!(meant(Some(" API "), &titles), Some(0));
+        assert_eq!(meant(Some("site - code"), &titles), Some(1));
+        assert_eq!(meant(Some("site"), &titles), None);
+        assert_eq!(meant(Some("shop"), &titles), None);
+        assert_eq!(meant(Some(" "), &titles), None);
+        assert_eq!(meant(Some("shop"), &[]), None);
+    }
 
     #[test]
     fn a_program_is_found_by_the_names_people_use() {

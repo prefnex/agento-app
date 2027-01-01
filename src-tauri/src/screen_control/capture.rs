@@ -353,9 +353,9 @@ mod system {
         Some(format!("{title} ({class})"))
     }
 
-    /// Asks the desktop for the last used window of a program with one of these names, as
-    /// its dock would. False when it has none open.
-    pub fn bring_to_front(names: &[String]) -> Option<bool> {
+    /// The windows of a program with one of these names, as its dock counts them, with
+    /// their titles. The last used one comes first.
+    pub fn windows_of(names: &[String]) -> Option<Vec<(u32, String)>> {
         let (connection, root) = connect().ok()?;
         let atom = |name: &[u8]| {
             let asked = connection.intern_atom(false, name).ok()?;
@@ -367,10 +367,8 @@ mod system {
                 .ok()?;
             asked.reply().ok()
         };
-        // The one on top comes last.
-        let windows: Vec<u32> = read(root, atom(b"_NET_CLIENT_LIST_STACKING")?)?
-            .value32()?
-            .collect();
+        let (title, state) = (atom(b"_NET_WM_NAME")?, atom(b"_NET_WM_STATE")?);
+        let not_counted = atom(b"_NET_WM_STATE_SKIP_TASKBAR")?;
         let is_its_own = |window: &u32| {
             read(*window, AtomEnum::WM_CLASS.into()).is_some_and(|class| {
                 String::from_utf8_lossy(&class.value)
@@ -379,14 +377,39 @@ mod system {
                     .any(|part| names.iter().any(|name| name.eq_ignore_ascii_case(part)))
             })
         };
-        let Some(window) = windows.into_iter().rev().find(is_its_own) else {
-            return Some(false);
+        // A dialog comes to the front with the window it belongs to.
+        let is_counted = |window: &u32| {
+            let is_dialog = read(*window, AtomEnum::WM_TRANSIENT_FOR.into())
+                .and_then(|owner| owner.value32()?.next())
+                .is_some_and(|owner| owner != 0 && owner != root);
+            let is_hidden = read(*window, state)
+                .and_then(|states| Some(states.value32()?.any(|each| each == not_counted)))
+                .unwrap_or(false);
+            !is_dialog && !is_hidden
         };
+        // The one on top comes last.
+        let windows: Vec<u32> = read(root, atom(b"_NET_CLIENT_LIST_STACKING")?)?
+            .value32()?
+            .filter(is_its_own)
+            .filter(is_counted)
+            .collect();
+        let named = windows.into_iter().rev().map(|window| {
+            let name = read(window, title)
+                .map(|name| super::readable(&String::from_utf8_lossy(&name.value)))
+                .unwrap_or_default();
+            (window, name)
+        });
+        Some(named.collect())
+    }
+
+    pub fn bring_to_front(window: u32) -> Option<()> {
+        let (connection, root) = connect().ok()?;
+        let asked = connection.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?;
         // 2: asked for by a tool the user works with, so it is not held back.
         let message = ClientMessageEvent::new(
             32,
             window,
-            atom(b"_NET_ACTIVE_WINDOW")?,
+            asked.reply().ok()?.atom,
             [2, x11rb::CURRENT_TIME, 0, 0, 0],
         );
         connection
@@ -397,8 +420,7 @@ mod system {
                 message,
             )
             .ok()?;
-        connection.flush().ok()?;
-        Some(true)
+        connection.flush().ok()
     }
 }
 
@@ -461,7 +483,7 @@ mod system {
 }
 
 #[cfg(target_os = "linux")]
-pub use system::{bring_to_front, capture_without};
+pub use system::{bring_to_front, capture_without, windows_of};
 pub use system::{capture, screens};
 
 const LONGEST_NAME: usize = 200;
@@ -469,12 +491,15 @@ const LONGEST_NAME: usize = 200;
 /// What the system calls the window in front: a model takes one program for another in a
 /// picture, and not in a name. It goes where the picture goes, and is kept nowhere.
 pub fn front_window() -> Option<String> {
-    let name: String = system::front_window()?
-        .chars()
+    let name = readable(&system::front_window()?);
+    (!name.trim().is_empty()).then_some(name)
+}
+
+fn readable(name: &str) -> String {
+    name.chars()
         .filter(|character| !character.is_control())
         .take(LONGEST_NAME)
-        .collect();
-    (!name.trim().is_empty()).then_some(name)
+        .collect()
 }
 
 #[cfg(test)]
@@ -516,11 +541,9 @@ mod window_tests {
     #[ignore = "needs a desktop and moves its windows"]
     fn a_program_comes_back_to_the_front_by_its_name() {
         let name = std::env::var("AGENTO_TEST_WINDOW").unwrap();
-        assert_eq!(
-            super::bring_to_front(&["no-such-program".into()]),
-            Some(false)
-        );
-        assert_eq!(super::bring_to_front(&[name.to_uppercase()]), Some(true));
+        assert_eq!(super::windows_of(&["no-such-program".into()]), Some(vec![]));
+        let windows = super::windows_of(&[name.to_uppercase()]).unwrap();
+        assert_eq!(super::bring_to_front(windows[0].0), Some(()));
         std::thread::sleep(std::time::Duration::from_millis(500));
         assert!(super::front_window()
             .unwrap()

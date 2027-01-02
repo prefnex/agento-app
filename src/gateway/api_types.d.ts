@@ -3130,6 +3130,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string | null;
             card: components["schemas"]["Card"] | null;
+            /** @description The file the user sent. Only a picture is kept; any other file leaves its name. */
+            attachment: {
+                name: string;
+                isImage: boolean;
+                /**
+                 * Format: uuid
+                 * @description For `/vault/files/{id}/preview`. `null` until it is kept, and when it is not.
+                 */
+                pictureId: string | null;
+            } | null;
             /** @description The message this one answers. */
             replyTo: {
                 /**
@@ -3954,6 +3964,8 @@ export interface components {
             /** @constant */
             type: "open_app";
             name: string;
+            /** @description The title of the window that is meant, when the program has several. */
+            window?: string;
         };
         /** @description What the app does in a `work` session. A path is in the session's folder unless it is absolute. */
         WorkAction: {
@@ -4055,8 +4067,12 @@ export interface components {
             /**
              * @description `user_took_over`: the user touched the mouse or the keyboard. The session is
              *     paused until the device resumes it.
+             *
+             *     `several_windows`: the program to open has several windows, and none was chosen.
+             *     Their titles are in `windows`.
              */
             reason?: string;
+            windows?: string[];
             /** @description The program in front, as the system names it. */
             window?: string;
             /** @description What a `work` action found or did. */

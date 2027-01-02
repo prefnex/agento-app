@@ -61,7 +61,11 @@ fn carries_out_what_it_reads() {
                     "mimeType": "image/jpeg", "data": STANDARD.encode(seen.bytes),
                 }),
             ),
-            Ok(Done::Open(name, file)) => match apps::system::open(&name, file.as_deref()) {
+            Ok(Done::Open(name, file)) => match apps::system::open(&apps::Asked {
+                name: name.clone(),
+                file,
+                ..apps::Asked::default()
+            }) {
                 Ok(_) => with(
                     done,
                     "text",

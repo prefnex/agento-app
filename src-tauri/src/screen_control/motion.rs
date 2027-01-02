@@ -1,5 +1,5 @@
-//! How a hand moves a mouse: it starts slowly, is fast in the middle, slows down before
-//! the target, and doesn't go along a ruler.
+//! How a calm hand moves a mouse: it starts slowly, is fast in the middle, slows down
+//! before the target, and goes almost straight. Slow enough for the user to follow.
 
 use std::time::Duration;
 
@@ -7,15 +7,15 @@ type Point = (i32, i32);
 
 /// Between two points. Faster than any screen draws.
 pub const STEP: Duration = Duration::from_millis(8);
-const SHORTEST: f64 = 80.0;
-const LONGEST: f64 = 420.0;
+const SHORTEST: f64 = 150.0;
+const LONGEST: f64 = 700.0;
 /// How far the way bends, of its length, and in pixels at most.
-const BEND: f64 = 0.07;
-const MOST_BEND: f64 = 45.0;
+const BEND: f64 = 0.02;
+const MOST_BEND: f64 = 12.0;
 
 /// In milliseconds. A longer way takes longer, but not as much longer (Fitts's law).
 fn time(distance: f64) -> f64 {
-    (46.0 * (1.0 + distance / 6.0).log2()).clamp(SHORTEST, LONGEST)
+    (80.0 * (1.0 + distance / 6.0).log2()).clamp(SHORTEST, LONGEST)
 }
 
 /// Every point on the way, the target last. Empty when it is there already.
@@ -26,8 +26,8 @@ pub fn path(from: Point, to: Point) -> Vec<Point> {
     let (across, down) = (f64::from(to.0 - from.0), f64::from(to.1 - from.1));
     let distance = across.hypot(down);
     let steps = (time(distance) / STEP.as_millis() as f64).ceil() as u32;
-    // To the one side or to the other, but the same for the same way.
-    let side = if (from.0 ^ to.1) & 1 == 0 { 1.0 } else { -1.0 };
+    // Always upwards, as around an elbow, so no way bends unlike the one before it.
+    let side = if across < 0.0 { 1.0 } else { -1.0 };
     let bend = side * (distance * BEND).min(MOST_BEND) / distance;
     let mut points: Vec<Point> = (1..steps)
         .map(|step| {
@@ -42,7 +42,6 @@ pub fn path(from: Point, to: Point) -> Vec<Point> {
         })
         .collect();
     points.push(to);
-    points.dedup();
     points
 }
 

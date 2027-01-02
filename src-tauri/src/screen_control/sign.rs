@@ -31,14 +31,25 @@ const MAIN: &str = "main";
 const HAPPENED: &str = "sign:happened";
 
 /// The room the island grows in. Only the island itself takes clicks: `sign_covers`.
-const BAR_SIZE: LogicalSize<f64> = LogicalSize::new(500.0, 210.0);
+/// Elsewhere than on Linux the whole window takes them, so there it stays small, and a long
+/// list scrolls.
+const BAR_SIZE: LogicalSize<f64> = LogicalSize::new(
+    500.0,
+    if cfg!(target_os = "linux") {
+        440.0
+    } else {
+        250.0
+    },
+);
 /// Tells the page which edge of the screen the island hangs from.
 const EDGE: &str = "sign:edge";
-const POINTER_SIZE: LogicalSize<f64> = LogicalSize::new(260.0, 84.0);
-/// Where the tip of the drawn pointer is in its window, the same as in `sign.css`. Not in
-/// the corner: on Linux the one pixel there takes clicks, even of a window that lets them
-/// through.
-const TIP: f64 = 10.0;
+const POINTER_SIZE: LogicalSize<f64> = LogicalSize::new(290.0, 150.0);
+/// Tells the pointer's page which way it goes, and then that it is there.
+const WAY: &str = "sign:way";
+/// Where the tip of the drawn pointer is in its window, the same as in `sign.css`, with room
+/// for the trail behind it on every side. Never in the corner: on Linux the one pixel there
+/// takes clicks, even of a window that lets them through.
+const TIP: f64 = 64.0;
 const LONGEST_DRAWING: Duration = Duration::from_secs(10);
 const LONGEST_WAY: Duration = Duration::from_millis(400);
 const CHECK: Duration = Duration::from_millis(20);
@@ -112,7 +123,26 @@ fn build<R: Runtime>(app: &AppHandle<R>, label: &str, size: LogicalSize<f64>) ->
         // Windows and macOS leave it out of every picture. For Linux: `hide_from_picture`.
         .content_protected(true)
         .visible(false);
-    window.build().map(|_| ())
+    let window = window.build()?;
+    #[cfg(target_os = "linux")]
+    if label == POINTER {
+        let pointer = window.clone();
+        window.run_on_main_thread(move || let_past_the_edge(&pointer))?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = window;
+    Ok(())
+}
+
+/// The desktop keeps a window whole on the screen, and then the tip would not be where the
+/// mouse is near an edge. Only some kinds may go past it. It has to be told before it shows.
+#[cfg(target_os = "linux")]
+fn let_past_the_edge<R: Runtime>(pointer: &WebviewWindow<R>) {
+    use gtk::prelude::GtkWindowExt;
+
+    if let Ok(window) = pointer.gtk_window() {
+        window.set_type_hint(gtk::gdk::WindowTypeHint::Notification);
+    }
 }
 
 /// Two windows can't be made and shown at once inside a command that blocks, so this waits
@@ -218,6 +248,29 @@ pub fn move_pointer<R: Runtime>(app: &AppHandle<R>, (x, y): Point) {
         Position::Physical(((x - tip) as i32, (y - tip) as i32).into())
     };
     let _ = window.set_position(place);
+}
+
+/// The way it goes, across and down, for the trail behind it. Nothing once it is there.
+pub fn point_sets_off<R: Runtime>(app: &AppHandle<R>, way: Option<(Point, Point)>) {
+    let way = way.map(|(from, to)| (to.0 - from.0, to.1 - from.1));
+    let _ = app.emit_to(POINTER, WAY, way);
+}
+
+/// Where the mouse is from the island's window, in the page's units: the face looks at it.
+#[tauri::command]
+pub fn mouse_from_sign<R: Runtime>(window: WebviewWindow<R>) -> Option<(f64, f64)> {
+    if window.label() != BAR {
+        return None;
+    }
+    let (mouse, at) = (
+        window.cursor_position().ok()?,
+        window.outer_position().ok()?,
+    );
+    let scale = window.scale_factor().ok()?;
+    Some((
+        (mouse.x - f64::from(at.x)) / scale,
+        (mouse.y - f64::from(at.y)) / scale,
+    ))
 }
 
 /// What the server says about a session.

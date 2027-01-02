@@ -408,6 +408,7 @@ fn use_input<R: Runtime>(
             let reins = Reins {
                 hands: &hands,
                 follow: &|_| {},
+                set_off: &|_| {},
             };
             let _ = tell.send(input::perform(&input, &reins));
         })
@@ -417,6 +418,7 @@ fn use_input<R: Runtime>(
         let reins = Reins {
             hands,
             follow: &|point| sign::move_pointer(app, point),
+            set_off: &|way| sign::point_sets_off(app, way),
         };
         input::perform(&input, &reins)
     }

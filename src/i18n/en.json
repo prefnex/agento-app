@@ -62,6 +62,9 @@
     "stop": "End",
     "openChat": "Open chat",
     "blocked": "I can't move the mouse right now",
+    "next": "Then: {step}",
+    "lastStep": "The last step",
+    "progress": "Step {step} of {total}",
     "activity": {
       "thinking": "Thinking",
       "screenshot": "Looking at the screen",

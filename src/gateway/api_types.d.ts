@@ -3981,8 +3981,17 @@ export interface components {
             expiresAt: string;
             action: components["schemas"]["DeviceAction"] | components["schemas"]["WorkAction"];
             view: components["schemas"]["ScreenView"] | null;
-            /** @description What the assistant sees and why it does this, for the user who watches. */
+            /** @description What the assistant does and why, for the user who watches. */
             note?: string;
+            /** @description Where the command is among steps taken one after another. Missing for a step by itself. */
+            group?: {
+                index: number;
+                steps: {
+                    /** @enum {unknown} */
+                    type: "screenshot" | "zoom" | "move" | "click" | "drag" | "scroll" | "type" | "press" | "wait" | "open_app";
+                    note?: string;
+                }[];
+            };
         };
         /** @description Coordinates are pixels of `view`. */
         DeviceAction: {

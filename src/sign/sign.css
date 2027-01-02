@@ -12,9 +12,8 @@ body {
   position: absolute;
   top: 12px;
   left: 50%;
-  overflow: hidden;
   background: #0b0b0d;
-  border-radius: 26px;
+  border-radius: 32px;
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.1),
     0 4px 12px rgb(0 0 0 / 0.35);
@@ -34,44 +33,287 @@ body {
   animation: sign-note 220ms var(--ease-out);
 }
 
-.sign-reaction {
-  animation: sign-pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-
 .sign-thinking {
   animation: sign-thinking 1.6s ease-in-out infinite;
 }
 
-.sign-face[data-mood="thinking"] {
+/* It grows over what is in it, and the face looks out of it. */
+.sign-inside {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.sign-face {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: -7px;
+  z-index: 1;
+  cursor: pointer;
+  outline: none;
+}
+
+.sign-body {
+  display: block;
+  transform-origin: 50% 90%;
+}
+
+.sign-face[data-mood="think"] {
   animation: sign-tilt 2.4s ease-in-out infinite;
 }
 
-.sign-face[data-mood="looking"] {
+.sign-face[data-mood="read"] {
   animation: sign-look 1.2s ease-in-out infinite;
 }
 
-.sign-face[data-mood="acting"] {
+.sign-face[data-mood="act"] {
   animation: sign-act 420ms ease-out;
 }
 
-.sign-face[data-mood="touched"] {
+.sign-face[data-mood="ask"] {
+  animation: sign-ask 500ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.sign-face[data-mood="stuck"] {
   animation: sign-shake 500ms ease-in-out;
 }
 
-.sign-face[data-mood="ended"] {
+.sign-face[data-mood="glad"] {
   animation: sign-jump 700ms ease-out;
 }
 
-/* The tip is 10px from both edges: `TIP` in `sign.rs`. */
+.sign-tick {
+  flex: 1;
+  height: 4px;
+  background: rgb(255 255 255 / 0.18);
+  border-radius: 99px;
+  transition: background 200ms;
+}
+
+.sign-tick[data-place="done"] {
+  background: #fff;
+}
+
+.sign-tick[data-place="now"] {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.3) 30%,
+      #fff 50%,
+      rgb(255 255 255 / 0.3) 70%
+    )
+    0 0 / 300% 100%;
+  animation: sign-flow 1.4s linear infinite;
+}
+
+.sign-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: calc(100vh - 205px);
+  padding-bottom: 4px;
+  overflow: auto;
+}
+
+.sign-steps li {
+  opacity: 0.55;
+}
+
+.sign-steps li[data-place="done"] {
+  opacity: 0.8;
+}
+
+.sign-steps li[data-place="now"] {
+  font-weight: 600;
+  opacity: 1;
+}
+
+/* The tip is here, 64px from both edges: `TIP` in `sign.rs`. */
 .sign-pointer {
+  --size: 0.5;
+  --light: 0.75;
+
   position: absolute;
-  top: 6px;
-  left: 4px;
+  top: 64px;
+  left: 64px;
+  width: 0;
+  height: 0;
+}
+
+.sign-arrow {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 50px;
+  height: 50px;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgb(4 14 40 / 0.4));
+  transform-origin: 4px 4px;
+  transition:
+    transform 180ms var(--ease-out),
+    opacity 120ms;
+}
+
+.sign-way {
+  transform: rotate(var(--angle));
+  transform-origin: 13px 13px;
+}
+
+.sign-trail {
+  opacity: var(--light);
+  transform: scale(var(--size));
+  transform-origin: 13px 13px;
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 220ms;
+}
+
+.sign-ring {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  border: 2.5px solid var(--brand-dark);
+  border-radius: 99px;
+  box-shadow:
+    0 0 0 1.5px rgb(255 255 255 / 0.85),
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.85);
+  opacity: 0;
+}
+
+.sign-spin {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 20px;
+  height: 20px;
+  background: conic-gradient(transparent 15%, var(--brand-dark));
+  border-radius: 99px;
+  opacity: 0;
+  mask: radial-gradient(closest-side, transparent 68%, #000 72%);
+}
+
+.sign-caret {
+  position: absolute;
+  top: -16px;
+  left: -7px;
+  width: 14px;
+  height: 32px;
+  overflow: visible;
+  opacity: 0;
+}
+
+.sign-line {
+  position: absolute;
+  top: 11px;
+  left: 7px;
+  width: 54px;
+  height: 4px;
+  background: linear-gradient(90deg, var(--brand-dark), transparent);
+  border-radius: 99px;
+  opacity: 0;
+  transform-origin: 0 50%;
+}
+
+.sign-name {
+  position: absolute;
+  top: 30px;
+  left: 30px;
+  max-width: 190px;
+  padding: 2px 11px 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 500;
+  color: #f5f5f7;
+  white-space: nowrap;
+  background: #0c0c0e;
+  border-radius: 99px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16);
+  transform-origin: 0 0;
+  transition:
+    transform 200ms var(--ease-out),
+    opacity 140ms;
+}
+
+.sign-pointer[data-look="move"] {
+  --size: 1.1;
+  --light: 1;
+}
+
+.sign-pointer[data-look="move"] .sign-name {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.sign-pointer[data-look="click"],
+.sign-pointer[data-look="stopped"],
+.sign-pointer[data-look="wait"] {
+  --size: 0.3;
+  --light: 0;
+}
+
+.sign-pointer[data-look="click"] .sign-arrow {
+  animation: sign-press 420ms ease-out;
+}
+
+.sign-pointer[data-look="click"] .sign-ring {
+  animation: sign-ring 520ms ease-out;
+}
+
+.sign-pointer[data-look="drag"] {
+  --size: 0.9;
+  --light: 0.9;
+}
+
+.sign-pointer[data-look="drag"] .sign-arrow {
+  transform: scale(0.9);
+}
+
+.sign-pointer[data-look="drag"] .sign-ring {
+  background: color-mix(in oklab, var(--brand-dark) 25%, transparent);
+  opacity: 1;
+  transform: scale(0.5);
+}
+
+.sign-pointer[data-look="type"] .sign-arrow {
+  opacity: 0;
+}
+
+.sign-pointer[data-look="type"] .sign-caret,
+.sign-pointer[data-look="type"] .sign-line,
+.sign-pointer[data-look="wait"] .sign-spin {
+  opacity: 1;
+}
+
+.sign-pointer[data-look="type"] .sign-line {
+  animation: sign-key 420ms ease-in-out infinite alternate;
+}
+
+.sign-pointer[data-look="type"] .sign-name {
+  top: 22px;
+  left: 12px;
+}
+
+.sign-pointer[data-look="wait"] .sign-spin {
+  animation: sign-spin 1s linear infinite;
+}
+
+.sign-pointer[data-look="wait"] .sign-name {
+  top: 16px;
+  left: 42px;
 }
 
 /* It tries to go on, and can't. */
-.sign-pointer[data-blocked="true"] {
+.sign-pointer[data-look="stopped"] {
   animation: sign-try 1.6s ease-in-out infinite;
+}
+
+.sign-pointer[data-look="stopped"] .sign-arrow {
+  filter: brightness(0.72);
+  transform: scale(0.9);
 }
 
 @keyframes sign-in {
@@ -85,12 +327,6 @@ body {
   from {
     opacity: 0;
     transform: translateY(4px);
-  }
-}
-
-@keyframes sign-pop {
-  from {
-    transform: scale(0);
   }
 }
 
@@ -161,14 +397,61 @@ body {
   }
 }
 
+@keyframes sign-ask {
+  to {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes sign-flow {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes sign-press {
+  30% {
+    transform: scale(0.76);
+  }
+}
+
+@keyframes sign-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes sign-key {
+  from {
+    transform: scaleX(0.55);
+  }
+}
+
+@keyframes sign-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sign-island,
-  .sign-note,
-  .sign-reaction,
-  .sign-thinking,
-  .sign-face[data-mood],
-  .sign-pointer[data-blocked="true"] {
-    transition: none;
-    animation: none;
+  .sign-island *,
+  .sign-pointer,
+  .sign-pointer * {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .sign-pointer[data-look="click"] .sign-ring {
+    opacity: 1;
+    transform: scale(0.6);
   }
 }

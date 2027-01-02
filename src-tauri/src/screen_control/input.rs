@@ -107,6 +107,8 @@ pub struct Reins<'a> {
     pub hands: &'a Hands,
     /// Its own pointer, which the user sees, goes along.
     pub follow: &'a dyn Fn(Point),
+    /// It sets off from one point to another, and then it is there: `None`.
+    pub set_off: &'a dyn Fn(Option<(Point, Point)>),
 }
 
 /// macOS answers what a key is on the main thread only.
@@ -142,6 +144,9 @@ fn go(enigo: &mut Enigo, to: Point, reins: &Reins) -> Result<(), &'static str> {
     let start = Instant::now();
     let path = motion::path(from, to);
     let last = path.len();
+    if last > 0 {
+        (reins.set_off)(Some((from, to)));
+    }
     for (point, at) in path.into_iter().zip(1..) {
         reins
             .hands
@@ -153,6 +158,7 @@ fn go(enigo: &mut Enigo, to: Point, reins: &Reins) -> Result<(), &'static str> {
             (reins.follow)(point);
         }
     }
+    (reins.set_off)(None);
     Ok(())
 }
 

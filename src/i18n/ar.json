@@ -62,6 +62,9 @@
     "stop": "إنهاء",
     "openChat": "فتح المحادثة",
     "blocked": "لا أستطيع تحريك الماوس الآن",
+    "next": "بعدها: {step}",
+    "lastStep": "آخر خطوة",
+    "progress": "الخطوة {step} من {total}",
     "activity": {
       "thinking": "يفكّر",
       "screenshot": "ينظر إلى الشاشة",

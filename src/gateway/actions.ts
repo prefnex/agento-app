@@ -205,6 +205,7 @@ const CHATS: Action[] = [
       return undefined;
     }
   ),
+  same("PUT /chats/:id/thinking", "PUT /conversations/{id}/thinking"),
 ];
 
 const WORK: Action[] = [

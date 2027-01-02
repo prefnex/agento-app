@@ -351,6 +351,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{id}/thinking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose how hard the assistant thinks in this conversation
+         * @description Only this conversation changes. A model that does not take the level answers
+         *     with the nearest one it has.
+         *
+         *     Errors: `CONVERSATION_NOT_FOUND` (404, also when `canSend` is false) and
+         *     `E_VALIDATION_ERROR`.
+         */
+        put: operations["setThinkingLevel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations/{id}/voice": {
         parameters: {
             query?: never;
@@ -3105,6 +3131,39 @@ export interface components {
             /** Format: date-time */
             lastActivityAt: string | null;
         };
+        /**
+         * @description From the fastest to the one that thinks most and uses most.
+         * @enum {unknown}
+         */
+        ThinkingLevel: "low" | "medium" | "high" | "max";
+        /**
+         * @description What the assistant did for a message, to open under it. Text typed on a
+         *     device is never here, only its length.
+         */
+        MessageWork: {
+            /**
+             * @description A turn of the chat, or a session on the screen or the files of a device.
+             * @enum {unknown}
+             */
+            source: "turn" | "screen" | "work";
+            /** @enum {unknown} */
+            status: "running" | "done" | "failed" | "stopped";
+            seconds: number;
+            steps: {
+                /** @enum {unknown} */
+                kind: "thinking" | "tool" | "device";
+                /** @description The tool or the device action. Show one you do not know as a plain step. */
+                name: string | null;
+                /** @description The thinking, or why a device action was taken. */
+                detail: string | null;
+                /** @description How much was typed. */
+                characters?: number;
+                /** @enum {unknown} */
+                status: "running" | "done" | "failed";
+                /** @description `null` while it runs. */
+                seconds: number | null;
+            }[];
+        };
         Conversation: {
             /** Format: uuid */
             id: string;
@@ -3114,6 +3173,7 @@ export interface components {
             channel: string | null;
             channelDisplayName: string | null;
             linked: boolean;
+            thinkingLevel: components["schemas"]["ThinkingLevel"];
             spaces: {
                 /** Format: uuid */
                 id: string;
@@ -3140,6 +3200,7 @@ export interface components {
                  */
                 pictureId: string | null;
             } | null;
+            work: components["schemas"]["MessageWork"] | null;
             /** @description The message this one answers. */
             replyTo: {
                 /**
@@ -3270,6 +3331,8 @@ export interface components {
                     commitment: number;
                     preference: number;
                 };
+                /** @description The newest things it remembers about the user, up to three. */
+                known: string[];
                 latest: {
                     /** Format: uuid */
                     id: string;
@@ -3301,7 +3364,7 @@ export interface components {
         LiveMessage: {
             channel: string;
             /** @description Ignore an event whose `type` you do not know. */
-            payload: components["schemas"]["ConversationDraftEvent"] | components["schemas"]["ConversationChangedEvent"] | components["schemas"]["AssistantChangedEvent"] | components["schemas"]["AssistantExpressionEvent"] | components["schemas"]["AccountChangedEvent"] | components["schemas"]["DeviceCommandEvent"];
+            payload: components["schemas"]["ConversationDraftEvent"] | components["schemas"]["ConversationChangedEvent"] | components["schemas"]["ConversationWorkEvent"] | components["schemas"]["AssistantChangedEvent"] | components["schemas"]["AssistantExpressionEvent"] | components["schemas"]["AccountChangedEvent"] | components["schemas"]["DeviceCommandEvent"];
         };
         /** @description The reply being written. `text` is all of it so far, not the new part. */
         ConversationDraftEvent: {
@@ -3315,6 +3378,19 @@ export interface components {
              */
             taskId: string;
             text: string;
+        };
+        /**
+         * @description What the assistant has done so far for its next message: all of it, not the
+         *     new part. `work` is `null` once it is over; the message then carries it.
+         */
+        ConversationWorkEvent: {
+            /** @constant */
+            type: "conversation.work";
+            /** Format: uuid */
+            conversationId: string;
+            /** @enum {unknown} */
+            source: "turn" | "screen" | "work";
+            work: components["schemas"]["MessageWork"] | null;
         };
         /** @description A message was stored. Read the conversation again and drop its draft. */
         ConversationChangedEvent: {
@@ -4853,6 +4929,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    setThinkingLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    level: components["schemas"]["ThinkingLevel"];
+                };
+            };
+        };
+        responses: {
+            /** @description Changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
     createVoiceTicket: {
         parameters: {
             query?: never;
@@ -4897,6 +5001,11 @@ export interface operations {
                 "multipart/form-data": {
                     file: string;
                     caption?: string;
+                    /**
+                     * @description Other files of the same message follow. The reply waits for
+                     *     the last one, sent without it, and is to all of them.
+                     */
+                    hasMore?: boolean;
                     /** Format: uuid */
                     clientMessageId: string;
                 };

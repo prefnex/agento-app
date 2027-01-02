@@ -3331,8 +3331,6 @@ export interface components {
                     commitment: number;
                     preference: number;
                 };
-                /** @description The newest things it remembers about the user, up to three. */
-                known: string[];
                 latest: {
                     /** Format: uuid */
                     id: string;

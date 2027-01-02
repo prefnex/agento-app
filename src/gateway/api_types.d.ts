@@ -3130,10 +3130,15 @@ export interface components {
             /** Format: date-time */
             createdAt: string | null;
             card: components["schemas"]["Card"] | null;
-            /** @description The file the user sent. Only its name is kept, so there is nothing to download. */
+            /** @description The file the user sent. Only a picture is kept; any other file leaves its name. */
             attachment: {
                 name: string;
                 isImage: boolean;
+                /**
+                 * Format: uuid
+                 * @description For `/vault/files/{id}/preview`. `null` until it is kept, and when it is not.
+                 */
+                pictureId: string | null;
             } | null;
             /** @description The message this one answers. */
             replyTo: {

@@ -27,7 +27,17 @@ declare module "~/components/common/page_header" {
   }): React.JSX.Element;
 }
 declare module "~/components/assistant/assistant_avatar" {
+  export type AssistantMood =
+    | "act"
+    | "ask"
+    | "calm"
+    | "glad"
+    | "read"
+    | "stuck"
+    | "think";
   export default function AssistantAvatar(props: {
+    gaze?: { x: number; y: number };
+    mood?: AssistantMood;
     preset: string;
     size?: number;
     status?: "idle" | "paused" | "working";

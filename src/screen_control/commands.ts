@@ -20,9 +20,14 @@ async function carryOut(id: string): Promise<void> {
       "POST",
       `/screen-control/commands/${id}/take`
     );
-    showActivity({ note: command.note, type: command.action.type });
+    const { action, group, note } = command;
+    showActivity({ group, note, type: action.type });
     const result = await perform(command);
-    showActivity({ type: "thinking" });
+    // Between the steps of a group there is nothing to think about.
+    const isGoingOn = group && group.index < group.steps.length - 1;
+    if (!(isGoingOn && result.status === "done")) {
+      showActivity({ type: "thinking" });
+    }
     await request("POST", `/screen-control/commands/${id}/result`, {
       body: result,
     });

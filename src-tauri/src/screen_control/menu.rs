@@ -50,6 +50,7 @@ pub fn start(name: &str, hands: &Hands) -> Result<bool, &'static str> {
     let reins = Reins {
         hands,
         follow: &|_| {},
+        set_off: &|_| {},
     };
     let press = |key| input::perform(&Input::Press(vec![key]), &reins);
     if !is_open() {

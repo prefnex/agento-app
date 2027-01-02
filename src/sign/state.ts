@@ -13,8 +13,13 @@ export type SignKind =
   | "touched"
   | "yours";
 
+/** The steps it takes one after another, and which one is now. */
+export type StepGroup = NonNullable<Schema<"DeviceCommand">["group"]>;
+
 /** What the assistant does right now, and why, in its own words. */
 export interface SignActivity {
+  /** Missing for a step by itself. */
+  group?: StepGroup;
   note?: string;
   type: Schema<"DeviceCommand">["action"]["type"] | "thinking";
 }
@@ -47,5 +52,7 @@ export const SIGN_ASK = "sign:ask";
 export const SIGN_STATE = "sign:state";
 /** From the native side: `top` or `bottom`. */
 export const SIGN_EDGE = "sign:edge";
+/** From the native side: how far across and down the pointer goes, or `null` once it is there. */
+export const SIGN_WAY = "sign:way";
 /** From the native side: a button, the shortcut (`stop`), or the user's hand. */
 export const SIGN_HAPPENED = "sign:happened";

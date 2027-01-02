@@ -96,6 +96,7 @@ fn main() {
             screen_control::sign::end_screen_control,
             screen_control::sign::close_sign,
             screen_control::sign::give_mouse_back,
+            screen_control::sign::mouse_from_sign,
             screen_control::sign::press_sign,
             screen_control::sign::sign_covers,
             screen_control::sign::sign_is_drawn,

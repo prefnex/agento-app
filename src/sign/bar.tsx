@@ -1,48 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import {
-  AppWindow,
-  Bot,
-  Brain,
-  Clock,
-  Eye,
-  FileSearch,
-  FileText,
-  FolderOpen,
-  Hand,
-  Hourglass,
-  Image,
-  Keyboard,
-  Lightbulb,
-  type LucideIcon,
-  MessageCircle,
-  MousePointer2,
-  MousePointerClick,
-  Move,
-  MoveVertical,
-  Pause,
-  PencilLine,
-  Plug,
-  Square,
-  Terminal,
-  ZoomIn,
-} from "lucide-react";
+import { MessageCircle, Pause, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { translate } from "@/gateway/messages";
-import AssistantAvatar from "~/components/assistant/assistant_avatar";
 import { Button } from "~/components/ui/button";
+import { Face } from "./face";
 import {
   SIGN_EDGE,
-  type SignActivity,
   type SignButton,
   type SignKind,
   type SignState,
+  type StepGroup,
 } from "./state";
+import { Progress, Steps } from "./steps";
 
 const SHORTCUT = "Ctrl + Alt + X";
 const SOON_SECONDS = 60;
 /** The window's room around the island, for its shadow. */
 const ROOM = 12;
+/** A mouse that only passes over it doesn't make it grow. */
+const BEFORE_GROWING_MS = 220;
 
 /** What reads differently when it works with files and leaves the mouse alone. */
 const WORK_TEXTS = new Set([
@@ -53,7 +30,7 @@ const WORK_TEXTS = new Set([
   "endedHint",
 ]);
 
-type Text = (key: string) => string;
+type Text = (key: string, values?: Record<string, string | number>) => string;
 
 const press = (button: SignButton) => invoke("press_sign", { button });
 
@@ -80,68 +57,6 @@ function TimeLeft({ endsAt, label }: { endsAt: number; label: string }) {
       {time}
     </span>
   );
-}
-
-const STATUS = {
-  approval: "paused",
-  ended: "idle",
-  running: "working",
-  step: "paused",
-  touched: "paused",
-  yours: "paused",
-} as const satisfies Record<SignKind, string>;
-
-const ICONS: Record<SignActivity["type"], LucideIcon> = {
-  check_process: Hourglass,
-  click: MousePointerClick,
-  drag: Move,
-  edit_file: PencilLine,
-  list_files: FolderOpen,
-  look_around: FolderOpen,
-  look_at_image: Image,
-  mcp_call: Plug,
-  mcp_tools: Plug,
-  move: MousePointer2,
-  open_app: AppWindow,
-  open_program: AppWindow,
-  press: Keyboard,
-  read_file: FileText,
-  read_skill: Lightbulb,
-  remember: Lightbulb,
-  run: Terminal,
-  screenshot: Eye,
-  scroll: MoveVertical,
-  search_files: FileSearch,
-  start_worker: Bot,
-  stop_process: Square,
-  thinking: Brain,
-  type: Keyboard,
-  wait: Clock,
-  write_file: PencilLine,
-  zoom: ZoomIn,
-};
-
-const LOOKING = new Set<SignActivity["type"]>([
-  "screenshot",
-  "zoom",
-  "look_around",
-  "list_files",
-  "search_files",
-  "read_file",
-  "read_skill",
-  "check_process",
-  "look_at_image",
-]);
-
-/** How the assistant's face takes what is going on: `sign.css` moves it. */
-function moodOf({ activity, kind }: SignState): string {
-  if (kind !== "running") {
-    return kind;
-  }
-  if (activity.type === "thinking" || activity.type === "wait") {
-    return "thinking";
-  }
-  return LOOKING.has(activity.type) ? "looking" : "acting";
 }
 
 function useEdge(): string {
@@ -221,55 +136,49 @@ function Buttons({ kind, text }: { kind: SignKind; text: Text }) {
   );
 }
 
-/** The assistant's face, and a small sign of what it does. */
-function Face({ isOpen, state }: { isOpen: boolean; state: SignState }) {
-  const { activity, assistant, kind } = state;
-  const isRunning = kind === "running";
-  const Icon = isRunning ? ICONS[activity.type] : Hand;
-  return (
-    <span className="sign-face relative shrink-0" data-mood={moodOf(state)}>
-      {assistant ? (
-        <AssistantAvatar
-          preset={assistant.avatarPreset}
-          size={isOpen ? 44 : 34}
-          status={STATUS[kind]}
-        />
-      ) : null}
-      <span
-        className="sign-reaction absolute -end-1 -bottom-1 grid size-4.5 place-items-center rounded-full bg-primary text-primary-foreground"
-        key={isRunning ? activity.type : kind}
-      >
-        <Icon aria-hidden="true" className="size-3" />
-      </span>
-    </span>
-  );
-}
+type NameOf = (step: StepGroup["steps"][number]) => string;
 
+/** What it does now, and what comes after it. */
 function Doing({
   isOpen,
+  nameOf,
   state,
   text,
 }: {
   isOpen: boolean;
+  nameOf: NameOf;
   state: SignState;
   text: Text;
 }) {
   const { activity, kind } = state;
   const isRunning = kind === "running";
   const isThinking = isRunning && activity.type === "thinking";
+  const type = activity.type === "thinking" ? null : activity.type;
+  const { group, note } = activity;
+  const next = group?.steps[group.index + 1];
+  const title =
+    isRunning && !isThinking && note ? note : text(`activity.${activity.type}`);
+  let under: string | undefined;
+  if (isThinking) {
+    under = note;
+  } else if (group) {
+    under = next ? text("next", { step: nameOf(next) }) : text("lastStep");
+  } else if (note && type) {
+    under = text(`activity.${type}`);
+  }
   return (
     <div className="flex min-w-0 flex-1 flex-col" role="status">
-      <span
-        className={`font-semibold text-sm ${isOpen ? "line-clamp-2" : "truncate"} ${isThinking ? "sign-thinking" : ""}`}
+      <bdi
+        className={`font-semibold text-base leading-snug ${isOpen ? "line-clamp-2" : "truncate"} ${isThinking ? "sign-thinking" : ""}`}
       >
-        {text(isRunning ? `activity.${activity.type}` : kind)}
-      </span>
-      {isRunning && activity.note ? (
+        {isRunning ? title : text(kind)}
+      </bdi>
+      {isRunning && under ? (
         <bdi
-          className={`sign-note text-muted-foreground text-xs ${isOpen ? "line-clamp-2" : "truncate"}`}
-          key={activity.note}
+          className="sign-note truncate text-muted-foreground text-xs"
+          key={under}
         >
-          {activity.note}
+          {under}
         </bdi>
       ) : null}
     </div>
@@ -291,17 +200,29 @@ function Message({ from, text }: { from: string; text: string }) {
   );
 }
 
-function More({ state, text }: { state: SignState; text: Text }) {
-  const { goal, isOffline, kind } = state;
+function More({
+  nameOf,
+  state,
+  text,
+}: {
+  nameOf: NameOf;
+  state: SignState;
+  text: Text;
+}) {
+  const { activity, goal, isOffline, kind } = state;
+  const isRunning = kind === "running" && !isOffline;
   const hint = kind === "running" ? <bdi>{goal}</bdi> : text(`${kind}Hint`);
   return (
-    <div className="sign-note flex flex-col gap-2 px-1 pb-1">
+    <div className="sign-note flex flex-col gap-2 px-2 pb-1">
+      {isRunning && activity.group ? (
+        <Steps group={activity.group} nameOf={nameOf} />
+      ) : null}
       <p
         className={`line-clamp-2 text-xs ${isOffline ? "text-destructive" : "text-muted-foreground"}`}
       >
         {isOffline ? text("offline") : hint}
       </p>
-      {kind === "running" && !isOffline ? (
+      {isRunning ? (
         <p className="text-muted-foreground text-xs">{text("runningHint")}</p>
       ) : null}
       <Buttons kind={kind} text={text} />
@@ -315,22 +236,36 @@ function More({ state, text }: { state: SignState; text: Text }) {
  * there is something to read or to decide, or under the user's mouse.
  */
 export function Bar({ state }: { state: SignState }) {
-  const { assistant, endsAt, isOffline, kind, locale, message, session } =
-    state;
+  const {
+    activity,
+    assistant,
+    endsAt,
+    isOffline,
+    kind,
+    locale,
+    message,
+    session,
+  } = state;
   const [isUnderMouse, setIsUnderMouse] = useState(false);
+  const growing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(growing.current), []);
   const edge = useEdge();
   const { content, size } = useIsland(edge);
   const name = assistant?.name ?? "Agento";
-  const text: Text = (key) => {
+  const text: Text = (key, values) => {
     const own = session === "work" && WORK_TEXTS.has(key) ? "work." : "";
     return translate(locale, `app.sign.${own}${key}`, {
       name,
       shortcut: SHORTCUT,
+      ...values,
     });
   };
+  const nameOf: NameOf = ({ note, type }) => note ?? text(`activity.${type}`);
+  const group = kind === "running" ? activity.group : undefined;
 
   const isOpen = kind !== "running" || isOffline || isUnderMouse;
-  const width = isOpen || message ? "w-[440px]" : "w-max max-w-[440px]";
+  const width =
+    isOpen || message || group ? "w-[460px]" : "w-max min-w-80 max-w-[460px]";
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: only shows more; every control is a button
     <section
@@ -338,41 +273,60 @@ export function Bar({ state }: { state: SignState }) {
       className="sign-island"
       data-edge={edge}
       data-scheme="dark"
-      onMouseEnter={() => setIsUnderMouse(true)}
-      onMouseLeave={() => setIsUnderMouse(false)}
+      onMouseEnter={() => {
+        growing.current = setTimeout(
+          () => setIsUnderMouse(true),
+          BEFORE_GROWING_MS
+        );
+      }}
+      onMouseLeave={() => {
+        clearTimeout(growing.current);
+        setIsUnderMouse(false);
+      }}
       style={{ height: size.height, width: size.width }}
     >
-      <div
-        className={`flex flex-col gap-2.5 p-2 text-foreground ${width}`}
-        ref={content}
-      >
-        <div className="flex items-center gap-2.5">
-          <Face isOpen={isOpen} state={state} />
-          <Doing isOpen={isOpen} state={state} text={text} />
-          {kind === "ended" ? null : (
-            <>
-              <TimeLeft endsAt={endsAt} label={text("timeLeft")} />
-              <Button
-                aria-label={text("stop")}
-                className="size-9 shrink-0"
-                onClick={() => press("stop")}
-                size="icon"
-                title={`${text("stop")} (${SHORTCUT})`}
-                variant="destructive"
-              >
-                <Square aria-hidden="true" className="fill-current" />
-              </Button>
-            </>
-          )}
+      <Face isNear={isUnderMouse} name={name} state={state} />
+      <div className="sign-inside">
+        <div
+          className={`flex flex-col gap-2.5 p-2.5 text-foreground ${width}`}
+          ref={content}
+        >
+          <div className="flex min-h-12 items-center gap-3 ps-[76px]">
+            <Doing isOpen={isOpen} nameOf={nameOf} state={state} text={text} />
+            {kind === "ended" ? null : (
+              <>
+                <TimeLeft endsAt={endsAt} label={text("timeLeft")} />
+                <Button
+                  aria-label={text("stop")}
+                  className="size-11 shrink-0 rounded-full"
+                  onClick={() => press("stop")}
+                  size="icon"
+                  title={`${text("stop")} (${SHORTCUT})`}
+                  variant="destructive"
+                >
+                  <Square aria-hidden="true" className="fill-current" />
+                </Button>
+              </>
+            )}
+          </div>
+          {group ? (
+            <Progress
+              group={group}
+              label={text("progress", {
+                step: group.index + 1,
+                total: group.steps.length,
+              })}
+            />
+          ) : null}
+          {message ? (
+            <Message
+              from={message.isFromUser ? text("you") : name}
+              key={message.text}
+              text={message.text}
+            />
+          ) : null}
+          {isOpen ? <More nameOf={nameOf} state={state} text={text} /> : null}
         </div>
-        {message ? (
-          <Message
-            from={message.isFromUser ? text("you") : name}
-            key={message.text}
-            text={message.text}
-          />
-        ) : null}
-        {isOpen ? <More state={state} text={text} /> : null}
       </div>
     </section>
   );
